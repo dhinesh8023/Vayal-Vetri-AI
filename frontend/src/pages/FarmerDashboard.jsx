@@ -1,0 +1,465 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Sprout,
+  Bell,
+  Plus,
+  Trash2,
+  TrendingUp,
+  Calculator,
+  Bot,
+  Handshake,
+  BarChart3,
+  RefreshCw,
+  MapPin,
+  Clock,
+} from 'lucide-react';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
+import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
+import { Card, CardHeader, CardBody } from '../components/ui/Card';
+import { Badge } from '../components/ui/Badge';
+import { Button } from '../components/ui/Button';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+const labels = {
+  en: {
+    welcome: 'Welcome back',
+    languageLabel: 'Language',
+    loading: 'Loading your farm intelligence...',
+    errorTitle: 'Unable to load dashboard',
+    retry: 'Retry',
+    marketOverview: 'Market Overview',
+    noPrices: 'No market prices available yet.',
+    myCrops: 'My Crops',
+    addCrop: 'Add Crop',
+    noSavedCrops: 'No saved crops yet. Add a crop to track its prices.',
+    priceTrends: 'Market Price Trends (₹)',
+    noTrends: 'Not enough price history to plot trends yet.',
+    priceAlerts: 'Price Alerts',
+    targetPrice: 'Target Price (₹)',
+    createAlert: 'Set Alert',
+    noAlerts: 'No price alerts configured.',
+    quickActions: 'Quick Actions',
+    actions: {
+      compare: 'Compare Markets',
+      forecast: 'Price Forecast',
+      netReturn: 'NetReturn AI',
+      assistant: 'Ask AI Assistant',
+      buyers: 'Find Buyers',
+    },
+    recentActivity: 'Recent Activity',
+    noActivity: 'No recent market comparisons or NetReturn calculations yet.',
+    demoBadge: 'Demo Data',
+  },
+  ta: {
+    welcome: 'நல்வரவு',
+    languageLabel: 'மொழி',
+    loading: 'உங்கள் பண்ணை தகவல்கள் ஏற்றப்படுகின்றன...',
+    errorTitle: 'பலகையை ஏற்ற முடியவில்லை',
+    retry: 'மீண்டும் முயற்சிக்கவும்',
+    marketOverview: 'சந்தை நிலவரம்',
+    noPrices: 'சந்தை விலைகள் இன்னும் இல்லை.',
+    myCrops: 'என் பயிர்கள்',
+    addCrop: 'பயிர் சேர்க்க',
+    noSavedCrops: 'சேமிக்கப்பட்ட பயிர்கள் இல்லை. விலைகளைக் கண்காணிக்க பயிரைச் சேர்க்கவும்.',
+    priceTrends: 'சந்தை விலை போக்கு (₹)',
+    noTrends: 'விலை போக்கைக் காட்ட போதுமான தரவு இல்லை.',
+    priceAlerts: 'விலை எச்சரிக்கைகள்',
+    targetPrice: 'இலக்கு விலை (₹)',
+    createAlert: 'எச்சரிக்கை அமைக்கவும்',
+    noAlerts: 'விலை எச்சரிக்கைகள் எதுவும் இல்லை.',
+    quickActions: 'விரைவு செயல்கள்',
+    actions: {
+      compare: 'சந்தைகளை ஒப்பிடு',
+      forecast: 'விலை கணிப்பு',
+      netReturn: 'NetReturn AI',
+      assistant: 'AI உதவியாளரிடம் கேளுங்கள்',
+      buyers: 'வாங்குபவர்களைக் கண்டறியவும்',
+    },
+    recentActivity: 'சமீபத்திய செயல்பாடுகள்',
+    noActivity: 'சமீபத்திய சந்தை ஒப்பீடுகள் அல்லது NetReturn கணக்கீடுகள் இல்லை.',
+    demoBadge: 'மாதிரி தரவு',
+  },
+};
+
+export function FarmerDashboard() {
+  const { lang } = useLanguage();
+  const { token } = useAuth();
+  const txt = labels[lang];
+
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [selectedCropId, setSelectedCropId] = useState('');
+  const [alertCropId, setAlertCropId] = useState('');
+  const [alertPrice, setAlertPrice] = useState('');
+  const [actionNotice, setActionNotice] = useState('');
+
+  const fetchDashboard = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch(`${API_URL}/farmer/dashboard`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to load dashboard');
+      setData(json);
+      if (json.availableCrops?.length > 0) {
+        setSelectedCropId((prev) => prev || String(json.availableCrops[0].id));
+        setAlertCropId((prev) => prev || String(json.availableCrops[0].id));
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [fetchDashboard]);
+
+  const handleAddCrop = async () => {
+    if (!selectedCropId) return;
+    await fetch(`${API_URL}/farmer/saved-crops`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ cropId: Number(selectedCropId) }),
+    });
+    fetchDashboard();
+  };
+
+  const handleRemoveCrop = async (cropId) => {
+    await fetch(`${API_URL}/farmer/saved-crops/${cropId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    fetchDashboard();
+  };
+
+  const handleCreateAlert = async (e) => {
+    e.preventDefault();
+    if (!alertCropId || !alertPrice) return;
+    await fetch(`${API_URL}/farmer/alerts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        cropId: Number(alertCropId),
+        targetPrice: Number(alertPrice),
+      }),
+    });
+    setAlertPrice('');
+    fetchDashboard();
+  };
+
+  const handleDeleteAlert = async (alertId) => {
+    await fetch(`${API_URL}/farmer/alerts/${alertId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    fetchDashboard();
+  };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-stone-500">
+        {txt.loading}
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card className="p-8 text-center">
+        <p className="font-semibold text-red-700">{txt.errorTitle}</p>
+        <p className="mt-1 text-sm text-stone-600">{error}</p>
+        <Button onClick={fetchDashboard} variant="outline" size="sm" className="mt-4">
+          <RefreshCw className="h-4 w-4" />
+          <span>{txt.retry}</span>
+        </Button>
+      </Card>
+    );
+  }
+
+  const profile = data?.profile;
+  const marketPrices = data?.marketPrices || [];
+  const savedCrops = data?.savedCrops || [];
+  const availableCrops = data?.availableCrops || [];
+  const priceAlerts = data?.priceAlerts || [];
+  const recentActivity = data?.recentActivity || [];
+
+  const chartData = marketPrices.slice(0, 8).map((item) => ({
+    name: `${lang === 'ta' ? item.name_ta : item.name_en} (${item.district})`,
+    price: Number(item.modal_price),
+  }));
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Welcome Section */}
+      <Card className="border-agri-200 bg-gradient-to-r from-agri-50 to-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-agri-700">
+              {txt.welcome}
+            </p>
+            <h1 className="mt-1 text-2xl font-bold text-stone-900">
+              {profile?.full_name || 'Farmer'}
+            </h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-3 text-sm text-stone-600">
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-4 w-4 text-agri-600" />
+                {profile?.village || '—'}, {profile?.district || '—'}
+              </span>
+              <Badge variant="green">
+                {txt.languageLabel}: {profile?.preferred_language === 'ta' ? 'தமிழ்' : 'English'}
+              </Badge>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" onClick={fetchDashboard}>
+            <RefreshCw className="h-4 w-4" />
+            <span>{txt.retry}</span>
+          </Button>
+        </div>
+      </Card>
+
+      {/* 6. Quick Actions */}
+      <Card>
+        <CardHeader title={txt.quickActions} />
+        <CardBody className="flex flex-wrap gap-2.5">
+          {[
+            { key: 'compare', to: '/mandi', label: txt.actions.compare, icon: BarChart3 },
+            { key: 'forecast', to: '/forecast', label: txt.actions.forecast, icon: TrendingUp },
+            { key: 'netReturn', to: '/net-return', label: txt.actions.netReturn, icon: Calculator },
+            { key: 'assistant', to: '/assistant', label: txt.actions.assistant, icon: Bot },
+            { key: 'buyers', to: '/marketplace', label: txt.actions.buyers, icon: Handshake },
+          ].map(({ key, to, label, icon: Icon }) => (
+            <Link key={key} to={to}>
+              <Button variant="secondary" size="sm">
+                <Icon className="h-4 w-4" />
+                <span>{label}</span>
+              </Button>
+            </Link>
+          ))}
+        </CardBody>
+      </Card>
+
+      {/* 2. Market Overview & 4. Price Trends */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader title={txt.marketOverview} />
+          <CardBody className="space-y-3">
+            {marketPrices.length === 0 ? (
+              <p className="text-sm text-stone-500">{txt.noPrices}</p>
+            ) : (
+              marketPrices.slice(0, 5).map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between border-b border-stone-100 pb-3 last:border-0 last:pb-0"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-medium text-stone-900">
+                        {lang === 'ta' ? item.name_ta : item.name_en}
+                      </p>
+                      {item.is_demo && <Badge variant="amber">{txt.demoBadge}</Badge>}
+                    </div>
+                    <p className="text-xs text-stone-500">
+                      {item.market_name} • {item.source_name} (
+                      {new Date(item.source_date).toLocaleDateString()})
+                    </p>
+                  </div>
+                  <p className="text-sm font-bold text-agri-700">
+                    ₹{Number(item.modal_price).toLocaleString()} / {item.unit}
+                  </p>
+                </div>
+              ))
+            )}
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title={txt.priceTrends} />
+          <CardBody className="h-72">
+            {chartData.length === 0 ? (
+              <p className="text-sm text-stone-500">{txt.noTrends}</p>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#78716c" />
+                  <YAxis tick={{ fontSize: 11 }} stroke="#78716c" />
+                  <Tooltip />
+                  <Area
+                    type="monotone"
+                    dataKey="price"
+                    stroke="#277842"
+                    fill="#c2e5cc"
+                    strokeWidth={2}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+
+      {/* 3. My Crops & 5. Price Alerts */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader title={txt.myCrops} />
+          <CardBody className="space-y-4">
+            <div className="flex gap-2">
+              <select
+                value={selectedCropId}
+                onChange={(e) => setSelectedCropId(e.target.value)}
+                className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+              >
+                {availableCrops.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {lang === 'ta' ? c.name_ta : c.name_en}
+                  </option>
+                ))}
+              </select>
+              <Button size="sm" onClick={handleAddCrop}>
+                <Plus className="h-4 w-4" />
+                <span>{txt.addCrop}</span>
+              </Button>
+            </div>
+
+            {savedCrops.length === 0 ? (
+              <p className="text-sm text-stone-500">{txt.noSavedCrops}</p>
+            ) : (
+              <div className="space-y-2">
+                {savedCrops.map((crop) => (
+                  <div
+                    key={crop.id}
+                    className="flex items-center justify-between rounded-lg border border-stone-200 px-3.5 py-2.5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Sprout className="h-4 w-4 text-agri-600" />
+                      <span className="text-sm font-medium text-stone-900">
+                        {lang === 'ta' ? crop.name_ta : crop.name_en}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCrop(crop.id)}
+                      className="text-stone-400 hover:text-red-600"
+                      aria-label="Remove crop"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title={txt.priceAlerts} />
+          <CardBody className="space-y-4">
+            <form onSubmit={handleCreateAlert} className="flex flex-wrap gap-2">
+              <select
+                value={alertCropId}
+                onChange={(e) => setAlertCropId(e.target.value)}
+                className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+              >
+                {availableCrops.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {lang === 'ta' ? c.name_ta : c.name_en}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                placeholder={txt.targetPrice}
+                value={alertPrice}
+                onChange={(e) => setAlertPrice(e.target.value)}
+                className="w-36 rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                required
+              />
+              <Button type="submit" size="sm">
+                <Bell className="h-4 w-4" />
+                <span>{txt.createAlert}</span>
+              </Button>
+            </form>
+
+            {priceAlerts.length === 0 ? (
+              <p className="text-sm text-stone-500">{txt.noAlerts}</p>
+            ) : (
+              <div className="space-y-2">
+                {priceAlerts.map((alert) => (
+                  <div
+                    key={alert.id}
+                    className="flex items-center justify-between rounded-lg border border-stone-200 px-3.5 py-2.5 text-sm"
+                  >
+                    <span>
+                      <strong>{lang === 'ta' ? alert.name_ta : alert.name_en}</strong> •{' '}
+                      {alert.condition} ₹{Number(alert.target_price).toLocaleString()}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAlert(alert.id)}
+                      className="text-stone-400 hover:text-red-600"
+                      aria-label="Delete alert"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+
+      {/* 7. Recent Activity */}
+      <Card>
+        <CardHeader title={txt.recentActivity} />
+        <CardBody>
+          {recentActivity.length === 0 ? (
+            <p className="text-sm text-stone-500">{txt.noActivity}</p>
+          ) : (
+            <div className="space-y-3">
+              {recentActivity.map((act) => (
+                <div
+                  key={act.id}
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-3 last:border-0 last:pb-0 text-sm"
+                >
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-agri-600" />
+                    <span>
+                      <strong>{lang === 'ta' ? act.name_ta : act.name_en}</strong> at{' '}
+                      {act.market_name} ({act.quantity} {act.unit})
+                    </span>
+                  </div>
+                  <span className="font-semibold text-agri-700">
+                    Net: ₹{Number(act.net_profit).toLocaleString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardBody>
+      </Card>
+    </div>
+  );
+}

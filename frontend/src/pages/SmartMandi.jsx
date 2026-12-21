@@ -97,6 +97,8 @@ export function SmartMandi() {
   const [marketId, setMarketId] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -147,6 +149,8 @@ export function SmartMandi() {
       if (marketId) params.set('marketId', marketId);
       if (startDate) params.set('startDate', startDate);
       if (endDate) params.set('endDate', endDate);
+      params.set('page', String(page));
+      params.set('limit', '15');
 
       const [pRes, hRes] = await Promise.all([
         fetch(`${API_URL}/mandi/prices?${params.toString()}`),
@@ -160,13 +164,14 @@ export function SmartMandi() {
       const pJson = await pRes.json();
       const hJson = await hRes.json();
       setPrices(pJson.prices || []);
+      if (pJson.pagination) setPagination(pJson.pagination);
       setHistory(hJson.history || []);
     } catch (err) {
       setError(err.message || txt.error);
     } finally {
       setLoading(false);
     }
-  }, [cropId, stateFilter, district, marketId, startDate, endDate, txt.error]);
+  }, [cropId, stateFilter, district, marketId, startDate, endDate, page, txt.error]);
 
   useEffect(() => {
     fetchMandiData();
@@ -386,6 +391,9 @@ export function SmartMandi() {
                         </td>
                         <td className="px-4 py-3 text-xs text-stone-600">
                           {new Date(row.source_date).toLocaleDateString()}
+                          <span className="block text-[11px] text-stone-400">
+                            {row.data_type || (row.is_demo ? 'demo' : 'verified')}
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -393,6 +401,31 @@ export function SmartMandi() {
                 </table>
               )}
             </CardBody>
+            {pagination.totalPages > 1 && (
+              <div className="flex items-center justify-between border-t border-stone-100 px-4 py-3 text-xs text-stone-600">
+                <span>
+                  Page {pagination.page} of {pagination.totalPages} ({pagination.total} records)
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={page >= pagination.totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </Card>
         </>
       )}

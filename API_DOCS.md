@@ -29,7 +29,7 @@ Authorization: Bearer <jwt_token>
 ## 4. Smart Mandi Intelligence (`/api/mandi`)
 - **`GET /api/mandi/crops`** — Lists configured crops.
 - **`GET /api/mandi/markets`** — Lists active mandis (`?state=&district=`).
-- **`GET /api/mandi/prices`** — Filterable market prices (`?cropId=&state=&district=&marketId=&startDate=&endDate=`).
+- **`GET /api/mandi/prices`** — Filterable & paginated market prices (`?cropId=&state=&district=&marketId=&startDate=&endDate=&page=1&limit=25`). Includes `data_type` (`live`, `delayed`, `historical`, `forecast`, `manual`, `demo`).
 - **`GET /api/mandi/history`** — Historical prices ordered chronologically for charts.
 
 ## 5. AI Price Forecasting (`/api/forecast` & FastAPI)
@@ -43,7 +43,7 @@ Authorization: Bearer <jwt_token>
 - **`POST /api/assistant/ask`** — Accepts `{ message, language }`, detects Tamil/English, extracts crop & quantity, queries market prices + NetReturn AI, and responds in Tamil or English.
 
 ## 8. Marketplace (`/api/marketplace`)
-- **`GET /api/marketplace/listings`** — Browse listings (`?crop=&district=&minQty=&mineOnly=true`). Respects `share_contact` privacy.
+- **`GET /api/marketplace/listings`** — Browse paginated listings (`?crop=&district=&minQty=&maxPrice=&page=1&limit=20&mineOnly=true`). Respects `share_contact` privacy.
 - **`POST /api/marketplace/listings`** *(Farmer)* — Create a produce listing.
 - **`PUT /api/marketplace/listings/:id`** *(Farmer owner)* — Edit own listing.
 - **`DELETE /api/marketplace/listings/:id`** *(Farmer owner or Admin)* — Delete listing.
@@ -57,5 +57,6 @@ Authorization: Bearer <jwt_token>
 - **`PATCH /api/admin/users/:id/suspend`** — `{ suspend: true | false }`
 - **`PATCH /api/admin/users/:id/verify`** — `{ verified: true | false }`
 - **`POST /api/admin/market-prices/import`** — Bulk validate & import market price datasets.
+- **`POST /api/admin/market-prices/sync-agmarknet`** — Fetch & cache daily AGMARKNET data via `data.gov.in` (requires `DATA_GOV_IN_API_KEY`).
 - **`POST /api/admin/crops`** & **`PUT /api/admin/crops/:id`** — Manage crops and categories.
 - **`PATCH /api/admin/listings/:id/moderate`** — `{ moderationStatus: 'active' | 'flagged' | 'removed' }`

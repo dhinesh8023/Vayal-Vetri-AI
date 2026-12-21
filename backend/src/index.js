@@ -11,6 +11,8 @@ import assistantRouter from './routes/assistant.js';
 import marketplaceRouter from './routes/marketplace.js';
 import adminRouter from './routes/admin.js';
 import { getJwtSecret } from './middleware/auth.js';
+import { securityHeaders, apiLimiter, authLimiter } from './middleware/rateLimit.js';
+import { recordSystemEvent } from './services/auditLogger.js';
 
 dotenv.config();
 
@@ -38,7 +40,9 @@ app.use(
   })
 );
 
+app.use(securityHeaders);
 app.use(express.json({ limit: '1mb' }));
+app.use('/api', apiLimiter);
 
 // Request logging
 app.use((req, res, next) => {
@@ -51,7 +55,7 @@ app.use((req, res, next) => {
 });
 
 app.use('/api', healthRouter);
-app.use('/api/auth', authRouter);
+app.use('/api/auth', authLimiter, authRouter);
 app.use('/api/farmer', farmerRouter);
 app.use('/api/mandi', mandiRouter);
 app.use('/api/forecast', forecastRouter);
@@ -75,9 +79,17 @@ app.use((_req, res) => {
 });
 
 // Global error handler
-app.use((err, _req, res, _next) => {
+app.use((err, req, res, _next) => {
   console.error('[Error]', err.message);
   const status = err.message?.includes('CORS') ? 403 : 500;
+  if (status === 500) {
+    recordSystemEvent({
+      level: 'error',
+      category: 'http_500',
+      message: err.message,
+      details: { path: req.originalUrl, method: req.method },
+    });
+  }
   res.status(status).json({
     error: isProd && status === 500 ? 'Internal server error.' : err.message,
   });

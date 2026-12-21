@@ -367,10 +367,37 @@ export function AdminDashboard() {
                   onChange={(e) => setImportText(e.target.value)}
                   className="w-full rounded-lg border border-stone-300 p-3 font-mono text-xs"
                 />
-                <Button type="submit">
-                  <Upload className="h-4 w-4" />
-                  <span>Import & Validate Records</span>
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit">
+                    <Upload className="h-4 w-4" />
+                    <span>Import & Validate Records</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={async () => {
+                      setNotice('');
+                      setError('');
+                      const res = await fetch(`${API_URL}/admin/market-prices/sync-agmarknet`, {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          Authorization: `Bearer ${token}`,
+                        },
+                        body: JSON.stringify({ state: 'Tamil Nadu' }),
+                      });
+                      const json = await res.json();
+                      if (res.ok) {
+                        setNotice(`AGMARKNET synced: ${json.insertedCount} inserted.`);
+                        loadOverview();
+                      } else {
+                        setError(json.error || 'AGMARKNET sync unavailable.');
+                      }
+                    }}
+                  >
+                    <span>Sync AGMARKNET (data.gov.in)</span>
+                  </Button>
+                </div>
               </form>
 
               {importReport && (
@@ -669,6 +696,33 @@ export function AdminDashboard() {
                     <span className="text-xs text-stone-500">
                       {mod.forecast_count} forecasts •{' '}
                       {new Date(mod.last_run).toLocaleDateString()}
+                    </span>
+                  </div>
+                ))
+              )}
+            </CardBody>
+          </Card>
+
+          <Card className="lg:col-span-2">
+            <CardHeader title="System Activity & Error Monitoring" />
+            <CardBody className="space-y-2 text-xs">
+              {!overview?.systemLogs?.length ? (
+                <p className="text-stone-500">No system activity or errors recorded yet.</p>
+              ) : (
+                overview.systemLogs.map((log, idx) => (
+                  <div
+                    key={log.id || idx}
+                    className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-2 last:border-0"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Badge variant={log.level === 'error' ? 'amber' : 'green'}>
+                        {log.level}
+                      </Badge>
+                      <span className="font-medium text-stone-800">[{log.category}]</span>
+                      <span className="text-stone-600">{log.message}</span>
+                    </div>
+                    <span className="text-stone-400">
+                      {new Date(log.created_at).toLocaleString()}
                     </span>
                   </div>
                 ))

@@ -1,3 +1,11 @@
+const EXPENSE_FIELDS = [
+  { key: 'transportExpense', label: 'Transportation' },
+  { key: 'packagingExpense', label: 'Packaging' },
+  { key: 'loadingExpense', label: 'Loading/Unloading' },
+  { key: 'commission', label: 'Commission' },
+  { key: 'otherExpenses', label: 'Other Expenses' },
+];
+
 export function calculateMarketNetReturns({ quantityKg, markets }) {
   const qty = Number(quantityKg);
   if (!Number.isFinite(qty) || qty <= 0) {
@@ -9,7 +17,7 @@ export function calculateMarketNetReturns({ quantityKg, markets }) {
 
   const evaluated = markets.map((m) => {
     const price = Number(m.sellingPricePerKg);
-    if (!m.marketName || !Number.isFinite(price) || price < 0) {
+    if (!m.marketName || m.sellingPricePerKg === '' || m.sellingPricePerKg === null || m.sellingPricePerKg === undefined || !Number.isFinite(price) || price < 0) {
       return {
         marketName: m.marketName || 'Unnamed Market',
         incomplete: true,
@@ -17,14 +25,36 @@ export function calculateMarketNetReturns({ quantityKg, markets }) {
       };
     }
 
-    const transport = Math.max(0, Number(m.transportExpense) || 0);
-    const packaging = Math.max(0, Number(m.packagingExpense) || 0);
-    const loading = Math.max(0, Number(m.loadingExpense) || 0);
-    const commission = Math.max(0, Number(m.commission) || 0);
-    const other = Math.max(0, Number(m.otherExpenses) || 0);
+    const estimatedSet = new Set(Array.isArray(m.estimatedFields) ? m.estimatedFields : []);
+    const expenseBreakdown = {};
+    const missingExpenses = [];
+    let totalExpenses = 0;
+
+    for (const { key, label } of EXPENSE_FIELDS) {
+      const raw = m[key];
+      const isBlank = raw === undefined || raw === null || String(raw).trim() === '';
+      if (isBlank) {
+        missingExpenses.push(label);
+        expenseBreakdown[key] = { label, amount: null, status: 'missing' };
+      } else {
+        const val = Number(raw);
+        if (!Number.isFinite(val) || val < 0) {
+          return {
+            marketName: m.marketName,
+            incomplete: true,
+            limitation: `Invalid negative or non-numeric value for ${label}.`,
+          };
+        }
+        totalExpenses += val;
+        expenseBreakdown[key] = {
+          label,
+          amount: Number(val.toFixed(2)),
+          status: estimatedSet.has(key) ? 'estimated' : 'provided',
+        };
+      }
+    }
 
     const grossRevenue = qty * price;
-    const totalExpenses = transport + packaging + loading + commission + other;
     const estimatedNetReturn = grossRevenue - totalExpenses;
     const netReturnPerKg = estimatedNetReturn / qty;
 
@@ -35,6 +65,9 @@ export function calculateMarketNetReturns({ quantityKg, markets }) {
       minQuantityKg: m.minQuantityKg ?? null,
       sellingPricePerKg: price,
       grossRevenue: Number(grossRevenue.toFixed(2)),
+      expenseBreakdown,
+      missingExpenses,
+      hasMissingExpenses: missingExpenses.length > 0,
       totalExpenses: Number(totalExpenses.toFixed(2)),
       estimatedNetReturn: Number(estimatedNetReturn.toFixed(2)),
       netReturnPerKg: Number(netReturnPerKg.toFixed(2)),
@@ -66,9 +99,13 @@ export function calculateMarketNetReturns({ quantityKg, markets }) {
   }));
 
   const runnerUp = rankedMarkets[1];
-  const explanation = runnerUp
-    ? `${best.marketName} is recommended with an estimated net return of ₹${best.estimatedNetReturn.toLocaleString()} (₹${best.netReturnPerKg}/kg), which is ₹${runnerUp.differenceFromBest.toLocaleString()} higher than ${runnerUp.marketName} after deducting all expenses.`
+  let explanation = runnerUp
+    ? `${best.marketName} is recommended with an estimated net return of ₹${best.estimatedNetReturn.toLocaleString()} (₹${best.netReturnPerKg}/kg), which is ₹${runnerUp.differenceFromBest.toLocaleString()} higher than ${runnerUp.marketName} after deducting entered expenses.`
     : `${best.marketName} is recommended with an estimated net return of ₹${best.estimatedNetReturn.toLocaleString()} (₹${best.netReturnPerKg}/kg).`;
+
+  if (best.hasMissingExpenses) {
+    explanation += ` Note: ${best.missingExpenses.join(', ')} were not provided and are excluded from total expenses.`;
+  }
 
   return {
     quantityKg: qty,

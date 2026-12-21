@@ -44,6 +44,10 @@ router.get('/markets', async (req, res) => {
 
 router.get('/prices', async (req, res) => {
   const { cropId, state, district, marketId, startDate, endDate } = req.query;
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 25));
+  const offset = (page - 1) * limit;
+
   const conditions = ['1=1'];
   const params = [];
 
@@ -72,12 +76,24 @@ router.get('/prices', async (req, res) => {
     conditions.push(`mp.source_date <= $${params.length}`);
   }
 
+  const whereClause = conditions.join(' AND ');
+
   try {
+    const countRes = await pool.query(
+      `SELECT COUNT(*)::int AS total
+       FROM market_prices mp
+       JOIN markets m ON m.id = mp.market_id
+       WHERE ${whereClause}`,
+      params
+    );
+    const total = countRes.rows[0]?.total || 0;
+
+    const queryParams = [...params, limit, offset];
     const result = await pool.query(
       `SELECT mp.id, mp.crop_id, c.name_en, c.name_ta,
               mp.market_id, m.name AS market_name, m.district, m.state,
               mp.min_price, mp.max_price, mp.modal_price, mp.unit,
-              mp.source_name, mp.source_date, mp.is_verified, mp.is_demo,
+              mp.source_name, mp.source_date, mp.data_type, mp.is_verified, mp.is_demo,
               ma.arrival_quantity
        FROM market_prices mp
        JOIN crops c ON c.id = mp.crop_id
@@ -86,12 +102,20 @@ router.get('/prices', async (req, res) => {
          ON ma.crop_id = mp.crop_id
          AND ma.market_id = mp.market_id
          AND ma.recorded_date = mp.source_date
-       WHERE ${conditions.join(' AND ')}
+       WHERE ${whereClause}
        ORDER BY mp.source_date DESC, mp.modal_price DESC
-       LIMIT 100`,
-      params
+       LIMIT $${queryParams.length - 1} OFFSET $${queryParams.length}`,
+      queryParams
     );
-    return res.json({ prices: result.rows });
+    return res.json({
+      prices: result.rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
   } catch {
     return res.status(500).json({ error: 'Failed to load market prices.' });
   }

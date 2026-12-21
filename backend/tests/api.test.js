@@ -10,8 +10,10 @@ import assistantRouter from '../src/routes/assistant.js';
 import marketplaceRouter from '../src/routes/marketplace.js';
 import adminRouter from '../src/routes/admin.js';
 import { getJwtSecret } from '../src/middleware/auth.js';
+import { securityHeaders } from '../src/middleware/rateLimit.js';
 
 const app = express();
+app.use(securityHeaders);
 app.use(express.json());
 app.use('/api/auth', authRouter);
 app.use('/api/farmer', farmerRouter);
@@ -144,4 +146,16 @@ test('POST /api/assistant/ask validates input and detects Tamil vs English', asy
   assert.equal(enRes.status, 200);
   const enBody = await enRes.json();
   assert.equal(enBody.language, 'en');
+});
+
+test('Security headers and AGMARKNET unconfigured check work as expected', async () => {
+  const adminToken = makeToken('admin', 9);
+  const syncRes = await fetch(`${baseUrl}/api/admin/market-prices/sync-agmarknet`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ state: 'Tamil Nadu' }),
+  });
+  assert.equal(syncRes.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(syncRes.headers.get('x-frame-options'), 'DENY');
+  assert.equal(syncRes.status, 503);
 });

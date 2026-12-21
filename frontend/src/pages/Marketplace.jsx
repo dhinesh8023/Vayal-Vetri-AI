@@ -35,6 +35,7 @@ export function Marketplace() {
   const [searchCrop, setSearchCrop] = useState('');
   const [filterDistrict, setFilterDistrict] = useState('');
   const [minQty, setMinQty] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
 
   // Farmer create form
   const [cropId, setCropId] = useState('');
@@ -67,6 +68,7 @@ export function Marketplace() {
       if (searchCrop) params.set('crop', searchCrop);
       if (filterDistrict) params.set('district', filterDistrict);
       if (minQty) params.set('minQty', minQty);
+      if (maxPrice) params.set('maxPrice', maxPrice);
 
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
       const [cRes, lRes] = await Promise.all([
@@ -95,7 +97,7 @@ export function Marketplace() {
     } finally {
       setLoading(false);
     }
-  }, [user?.role, token, searchCrop, filterDistrict, minQty, cropId]);
+  }, [user?.role, token, searchCrop, filterDistrict, minQty, maxPrice, cropId]);
 
   useEffect(() => {
     loadData();
@@ -370,14 +372,14 @@ export function Marketplace() {
       {/* Buyer / Public Filters */}
       {user?.role !== 'farmer' && (
         <Card>
-          <CardBody className="grid gap-3 sm:grid-cols-3">
+          <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Input
               placeholder="Search by crop (e.g. Tomato, Paddy)"
               value={searchCrop}
               onChange={(e) => setSearchCrop(e.target.value)}
             />
             <Input
-              placeholder="Filter by district (e.g. Thanjavur)"
+              placeholder="Filter by district (e.g. Dharmapuri)"
               value={filterDistrict}
               onChange={(e) => setFilterDistrict(e.target.value)}
             />
@@ -386,6 +388,12 @@ export function Marketplace() {
               placeholder="Minimum quantity"
               value={minQty}
               onChange={(e) => setMinQty(e.target.value)}
+            />
+            <Input
+              type="number"
+              placeholder="Max price (₹/unit)"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
             />
           </CardBody>
         </Card>

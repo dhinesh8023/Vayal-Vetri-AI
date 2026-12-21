@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../config/db.js';
 import { authenticateToken, authorizeRoles } from '../middleware/auth.js';
+import { calculateMarketNetReturns } from '../services/netReturnService.js';
 
 const router = Router();
 
@@ -65,6 +66,26 @@ router.get('/dashboard', async (req, res) => {
       [userId]
     );
 
+    let netReturnSummary = null;
+    if (pricesRes.rows.length > 0) {
+      const sampleCrop = pricesRes.rows[0].name_en;
+      const sameCropRows = pricesRes.rows.filter((r) => r.name_en === sampleCrop).slice(0, 3);
+      if (sameCropRows.length > 0) {
+        netReturnSummary = calculateMarketNetReturns({
+          quantityKg: 500,
+          markets: sameCropRows.map((r) => ({
+            marketName: `${r.market_name} (${r.district})`,
+            sellingPricePerKg:
+              r.unit === 'quintal' ? Number(r.modal_price) / 100 : Number(r.modal_price),
+            transportExpense: 300,
+            estimatedFields: ['transportExpense'],
+            dataFreshness: `${r.source_name} (${new Date(r.source_date).toLocaleDateString()})`,
+          })),
+        });
+        netReturnSummary.cropName = sampleCrop;
+      }
+    }
+
     return res.json({
       profile: profileRes.rows[0] || null,
       marketPrices: pricesRes.rows,
@@ -72,6 +93,7 @@ router.get('/dashboard', async (req, res) => {
       availableCrops: allCropsRes.rows,
       priceAlerts: alertsRes.rows,
       recentActivity: activityRes.rows,
+      netReturnSummary,
     });
   } catch (error) {
     return res.status(500).json({ error: 'Failed to load farmer dashboard data.' });

@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS market_prices (
   unit VARCHAR(20) NOT NULL DEFAULT 'quintal',
   source_name VARCHAR(120) NOT NULL,
   source_date DATE NOT NULL,
+  data_type VARCHAR(20) NOT NULL DEFAULT 'demo' CHECK (data_type IN ('live', 'delayed', 'historical', 'forecast', 'manual', 'demo')),
   is_verified BOOLEAN NOT NULL DEFAULT FALSE,
   is_demo BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -215,6 +216,16 @@ CREATE TABLE IF NOT EXISTS assistant_conversations (
   user_message TEXT NOT NULL,
   assistant_reply TEXT NOT NULL,
   intent VARCHAR(60),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 16. System Logs (Errors & Admin Activity)
+CREATE TABLE IF NOT EXISTS system_logs (
+  id SERIAL PRIMARY KEY,
+  level VARCHAR(20) NOT NULL DEFAULT 'info' CHECK (level IN ('info', 'warn', 'error')),
+  category VARCHAR(60) NOT NULL DEFAULT 'system',
+  message TEXT NOT NULL,
+  details JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

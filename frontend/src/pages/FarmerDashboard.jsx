@@ -260,6 +260,32 @@ export function FarmerDashboard() {
         </CardBody>
       </Card>
 
+      {/* NetReturn AI Market Recommendation Summary */}
+      {data?.netReturnSummary?.recommended && (
+        <Card className="border-agri-200 bg-agri-50/60 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <Badge variant="green">NetReturn AI Recommendation ({data.netReturnSummary.cropName} • 500 kg)</Badge>
+              <h2 className="mt-1.5 text-lg font-bold text-agri-900">
+                {data.netReturnSummary.recommended.marketName}
+              </h2>
+              <p className="text-xs text-agri-800 mt-0.5">
+                {data.netReturnSummary.explanation}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-agri-700">Est. Net Return</p>
+              <p className="text-2xl font-bold text-agri-900">
+                ₹{Number(data.netReturnSummary.recommended.estimatedNetReturn).toLocaleString()}
+              </p>
+              <Link to="/net-return" className="text-xs font-semibold text-agri-700 hover:underline">
+                Customize expenses →
+              </Link>
+            </div>
+          </div>
+        </Card>
+      )}
+
       {/* 2. Market Overview & 4. Price Trends */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

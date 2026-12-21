@@ -18,7 +18,10 @@ function getOptionalUser(req) {
 
 router.get('/listings', async (req, res) => {
   const viewer = getOptionalUser(req);
-  const { crop, district, minQty, maxQty, mineOnly } = req.query;
+  const { crop, district, minQty, maxQty, minPrice, maxPrice, mineOnly } = req.query;
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+  const offset = (page - 1) * limit;
 
   const params = [viewer?.id || 0, viewer?.role === 'admin'];
   const conditions = [`pl.moderation_status != 'removed'`];
@@ -49,8 +52,17 @@ router.get('/listings', async (req, res) => {
     params.push(Number(maxQty));
     conditions.push(`pl.quantity <= $${params.length}`);
   }
+  if (minPrice) {
+    params.push(Number(minPrice));
+    conditions.push(`pl.expected_price >= $${params.length}`);
+  }
+  if (maxPrice) {
+    params.push(Number(maxPrice));
+    conditions.push(`pl.expected_price <= $${params.length}`);
+  }
 
   try {
+    const queryParams = [...params, limit, offset];
     const result = await pool.query(
       `SELECT pl.id, pl.farmer_id, pl.crop_id, c.name_en, c.name_ta,
               pl.quantity, pl.unit, pl.expected_price, pl.grade,
@@ -69,10 +81,10 @@ router.get('/listings', async (req, res) => {
        LEFT JOIN farmer_profiles fp ON fp.user_id = u.id
        WHERE ${conditions.join(' AND ')} AND u.is_suspended = FALSE
        ORDER BY pl.created_at DESC
-       LIMIT 100`,
-      params
+       LIMIT $${queryParams.length - 1} OFFSET $${queryParams.length}`,
+      queryParams
     );
-    return res.json({ listings: result.rows });
+    return res.json({ listings: result.rows, pagination: { page, limit } });
   } catch {
     return res.status(500).json({ error: 'Failed to retrieve produce listings.' });
   }

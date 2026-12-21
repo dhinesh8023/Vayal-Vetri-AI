@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { pool } from '../config/db.js';
 import { authenticateToken, authorizeRoles } from '../middleware/auth.js';
+import { getRecentSystemLogs, recordSystemEvent } from '../services/auditLogger.js';
+import { syncAgmarknetToDatabase } from '../services/agmarknetService.js';
 
 const router = Router();
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8000';
@@ -73,6 +75,7 @@ router.get('/overview', async (_req, res) => {
       aiServiceHealth = 'unreachable';
     }
 
+    const systemLogs = await getRecentSystemLogs(25);
     const c = countsRes.rows[0];
     return res.json({
       stats: {
@@ -87,6 +90,7 @@ router.get('/overview', async (_req, res) => {
       listings: listingsRes.rows,
       crops: cropsRes.rows,
       marketPrices: pricesRes.rows,
+      systemLogs,
       aiMonitoring: {
         aiServiceHealth,
         models: forecastsRes.rows,
@@ -207,8 +211,8 @@ router.post('/market-prices/import', async (req, res) => {
       }
 
       await client.query(
-        `INSERT INTO market_prices (crop_id, market_id, min_price, max_price, modal_price, unit, source_name, source_date, is_verified, is_demo)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        `INSERT INTO market_prices (crop_id, market_id, min_price, max_price, modal_price, unit, source_name, source_date, data_type, is_verified, is_demo)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
         [
           cropId,
           marketId,
@@ -218,12 +222,19 @@ router.post('/market-prices/import', async (req, res) => {
           row.unit || 'quintal',
           row.sourceName || sourceName,
           sourceDate,
+          isDemo ? 'demo' : 'manual',
           !isDemo,
           Boolean(isDemo),
         ]
       );
       insertedCount += 1;
     }
+
+    await recordSystemEvent({
+      level: 'info',
+      category: 'market_import',
+      message: `Admin imported ${insertedCount} market price records (${duplicateRecords.length} duplicates, ${invalidRecords.length} invalid).`,
+    });
 
     return res.json({
       message: `Imported ${insertedCount} records.`,
@@ -236,6 +247,19 @@ router.post('/market-prices/import', async (req, res) => {
   } finally {
     client.release();
   }
+});
+
+// 3b. Optional AGMARKNET (data.gov.in) Sync
+router.post('/market-prices/sync-agmarknet', async (req, res) => {
+  const { state = 'Tamil Nadu', commodity = '' } = req.body || {};
+  const result = await syncAgmarknetToDatabase({ state, commodity });
+  if (!result.available) {
+    return res.status(503).json({
+      error: result.reason,
+      available: false,
+    });
+  }
+  return res.json(result);
 });
 
 // 4. Crop Management

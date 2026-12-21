@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Calculator, Sparkles, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { Calculator, Sparkles, CheckCircle2, Plus, Trash2, AlertTriangle } from 'lucide-react';
 import { Card, CardHeader, CardBody } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -10,43 +10,46 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const initialMarkets = [
   {
     marketName: 'Market A (Local Mandi)',
-    sellingPricePerKg: 20,
-    transportExpense: 200,
-    packagingExpense: 0,
-    loadingExpense: 0,
-    commission: 0,
-    otherExpenses: 0,
+    sellingPricePerKg: '20',
+    transportExpense: '200',
+    packagingExpense: '0',
+    loadingExpense: '0',
+    commission: '0',
+    otherExpenses: '0',
+    estimatedFields: ['transportExpense'],
     distanceKm: 12,
-    dataFreshness: 'Today (Demo)',
+    dataFreshness: 'Illustrative demo',
   },
   {
     marketName: 'Market B (Regional Hub)',
-    sellingPricePerKg: 25,
-    transportExpense: 700,
-    packagingExpense: 150,
-    loadingExpense: 100,
-    commission: 50,
-    otherExpenses: 0,
+    sellingPricePerKg: '25',
+    transportExpense: '700',
+    packagingExpense: '150',
+    loadingExpense: '100',
+    commission: '50',
+    otherExpenses: '0',
+    estimatedFields: ['transportExpense', 'packagingExpense'],
     distanceKm: 48,
-    dataFreshness: 'Today (Demo)',
+    dataFreshness: 'Illustrative demo',
   },
   {
     marketName: 'Market C (District Mandi)',
-    sellingPricePerKg: 23,
-    transportExpense: 200,
-    packagingExpense: 50,
-    loadingExpense: 50,
-    commission: 0,
-    otherExpenses: 0,
+    sellingPricePerKg: '23',
+    transportExpense: '200',
+    packagingExpense: '50',
+    loadingExpense: '50',
+    commission: '0',
+    otherExpenses: '0',
+    estimatedFields: ['transportExpense'],
     distanceKm: 22,
-    dataFreshness: 'Today (Demo)',
+    dataFreshness: 'Illustrative demo',
   },
 ];
 
 export function NetReturnAI() {
-  const [location, setLocation] = useState('Thanjavur');
+  const [location, setLocation] = useState('Dharmapuri');
   const [crop, setCrop] = useState('Tomato');
-  const [quantityKg, setQuantityKg] = useState(500);
+  const [quantityKg, setQuantityKg] = useState('500');
   const [markets, setMarkets] = useState(initialMarkets);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -54,7 +57,12 @@ export function NetReturnAI() {
 
   const updateMarket = (idx, field, value) => {
     setMarkets((prev) =>
-      prev.map((m, i) => (i === idx ? { ...m, [field]: value } : m))
+      prev.map((m, i) => {
+        if (i !== idx) return m;
+        // Once user edits a field, remove it from estimatedFields so it is marked user-provided
+        const nextEstimated = (m.estimatedFields || []).filter((f) => f !== field);
+        return { ...m, [field]: value, estimatedFields: nextEstimated };
+      })
     );
   };
 
@@ -63,14 +71,15 @@ export function NetReturnAI() {
       ...prev,
       {
         marketName: `Market ${String.fromCharCode(65 + prev.length)}`,
-        sellingPricePerKg: 22,
-        transportExpense: 300,
-        packagingExpense: 0,
-        loadingExpense: 0,
-        commission: 0,
-        otherExpenses: 0,
+        sellingPricePerKg: '',
+        transportExpense: '',
+        packagingExpense: '',
+        loadingExpense: '',
+        commission: '',
+        otherExpenses: '',
+        estimatedFields: [],
         distanceKm: 25,
-        dataFreshness: 'User estimate',
+        dataFreshness: 'User input',
       },
     ]);
   };
@@ -108,7 +117,7 @@ export function NetReturnAI() {
           <span>NetReturn AI — Expense-Aware Market Recommendation</span>
         </h1>
         <p className="text-sm text-stone-500">
-          Compare markets by estimated net return after transport, packaging, loading, commission, and other expenses.
+          Compare markets by estimated net return after transport, packaging, loading, commission, and other expenses. Blank expenses are flagged as missing rather than assumed zero.
         </p>
       </div>
 
@@ -144,8 +153,8 @@ export function NetReturnAI() {
 
         <Card>
           <CardHeader
-            title="Markets & Expense Estimates"
-            subtitle="Edit selling prices and expense estimates to compare"
+            title="Markets & Expense Breakdown"
+            subtitle="Enter actual costs or leave blank to see missing-expense warnings"
             action={
               <Button type="button" variant="outline" size="sm" onClick={addMarket}>
                 <Plus className="h-4 w-4" />
@@ -171,6 +180,7 @@ export function NetReturnAI() {
                       type="button"
                       onClick={() => removeMarket(idx)}
                       className="text-stone-400 hover:text-red-600"
+                      aria-label="Remove market"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -180,36 +190,43 @@ export function NetReturnAI() {
                   <Input
                     label="Price (₹/kg)"
                     type="number"
+                    min="0"
+                    step="0.01"
                     value={m.sellingPricePerKg}
                     onChange={(e) => updateMarket(idx, 'sellingPricePerKg', e.target.value)}
                   />
                   <Input
                     label="Transport (₹)"
                     type="number"
+                    min="0"
                     value={m.transportExpense}
                     onChange={(e) => updateMarket(idx, 'transportExpense', e.target.value)}
                   />
                   <Input
                     label="Packaging (₹)"
                     type="number"
+                    min="0"
                     value={m.packagingExpense}
                     onChange={(e) => updateMarket(idx, 'packagingExpense', e.target.value)}
                   />
                   <Input
                     label="Loading (₹)"
                     type="number"
+                    min="0"
                     value={m.loadingExpense}
                     onChange={(e) => updateMarket(idx, 'loadingExpense', e.target.value)}
                   />
                   <Input
                     label="Commission (₹)"
                     type="number"
+                    min="0"
                     value={m.commission}
                     onChange={(e) => updateMarket(idx, 'commission', e.target.value)}
                   />
                   <Input
                     label="Other (₹)"
                     type="number"
+                    min="0"
                     value={m.otherExpenses}
                     onChange={(e) => updateMarket(idx, 'otherExpenses', e.target.value)}
                   />
@@ -233,7 +250,7 @@ export function NetReturnAI() {
         <div className="space-y-4">
           <Card className="border-agri-300 bg-agri-50 p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1">
+              <div className="space-y-1 max-w-2xl">
                 <Badge variant="green">Recommended Market</Badge>
                 <h2 className="text-xl font-bold text-agri-900">
                   {result.recommended.marketName}
@@ -253,16 +270,16 @@ export function NetReturnAI() {
           </Card>
 
           <Card>
-            <CardHeader title="Ranked Market Comparison" />
+            <CardHeader title="Ranked Market & Expense Breakdown" />
             <CardBody className="overflow-x-auto p-0">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase text-stone-500">
                   <tr>
                     <th className="px-4 py-3">Rank</th>
                     <th className="px-4 py-3">Market</th>
-                    <th className="px-4 py-3">Price/kg</th>
                     <th className="px-4 py-3">Gross Revenue</th>
-                    <th className="px-4 py-3">Total Expenses (Est.)</th>
+                    <th className="px-4 py-3">Individual Expenses</th>
+                    <th className="px-4 py-3">Total Expenses</th>
                     <th className="px-4 py-3">Estimated Net Return</th>
                     <th className="px-4 py-3">Diff vs Best</th>
                   </tr>
@@ -276,12 +293,38 @@ export function NetReturnAI() {
                           {m.isBest && <CheckCircle2 className="h-4 w-4 text-agri-600" />}
                           {m.marketName}
                         </span>
+                        <span className="block text-xs text-stone-500">
+                          ₹{m.sellingPricePerKg}/kg • {m.dataFreshness}
+                        </span>
                       </td>
-                      <td className="px-4 py-3">₹{m.sellingPricePerKg}</td>
                       <td className="px-4 py-3">₹{m.grossRevenue.toLocaleString()}</td>
-                      <td className="px-4 py-3 text-amber-700">₹{m.totalExpenses.toLocaleString()}</td>
+                      <td className="px-4 py-3 text-xs space-y-0.5">
+                        {Object.values(m.expenseBreakdown || {}).map((exp) => (
+                          <div key={exp.label} className="flex items-center gap-1.5">
+                            <span className="text-stone-600">{exp.label}:</span>
+                            {exp.status === 'missing' ? (
+                              <span className="text-amber-700 font-medium">Missing</span>
+                            ) : (
+                              <span className="font-medium text-stone-900">
+                                ₹{exp.amount} ({exp.status === 'estimated' ? 'Est.' : 'User'})
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </td>
+                      <td className="px-4 py-3 text-amber-700 font-medium">
+                        ₹{m.totalExpenses.toLocaleString()}
+                        {m.hasMissingExpenses && (
+                          <span className="mt-1 flex items-center gap-1 text-[11px] text-amber-700">
+                            <AlertTriangle className="h-3 w-3" /> Incomplete costs
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-3 font-bold text-agri-700">
                         ₹{m.estimatedNetReturn.toLocaleString()}
+                        <span className="block text-xs font-normal text-stone-500">
+                          ₹{m.netReturnPerKg}/kg
+                        </span>
                       </td>
                       <td className="px-4 py-3 text-stone-600">
                         {m.isBest ? 'Best' : `-₹${m.differenceFromBest.toLocaleString()}`}
@@ -292,6 +335,19 @@ export function NetReturnAI() {
               </table>
             </CardBody>
           </Card>
+
+          {result.incompleteMarkets?.length > 0 && (
+            <Card className="border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <p className="font-semibold">Markets Excluded Due to Missing Required Data:</p>
+              <ul className="mt-1 list-disc pl-5 text-xs">
+                {result.incompleteMarkets.map((inc) => (
+                  <li key={inc.marketName}>
+                    {inc.marketName}: {inc.limitation}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
         </div>
       )}
     </div>

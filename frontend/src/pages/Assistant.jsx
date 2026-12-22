@@ -3,8 +3,7 @@ import { Bot, Send, Mic, Volume2, Trash2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { Card, CardBody } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+import { API_URL } from '../config/api';
 
 const suggestedQuestions = [
   'I have 500 kg of tomatoes. Which market gives me the highest net return?',

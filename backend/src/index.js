@@ -10,18 +10,14 @@ import netReturnRouter from './routes/netReturn.js';
 import assistantRouter from './routes/assistant.js';
 import marketplaceRouter from './routes/marketplace.js';
 import adminRouter from './routes/admin.js';
-import { getJwtSecret } from './middleware/auth.js';
 import { securityHeaders, apiLimiter, authLimiter } from './middleware/rateLimit.js';
 import { recordSystemEvent } from './services/auditLogger.js';
 
 dotenv.config();
 
-// Validate critical secrets in production on boot
-getJwtSecret();
-
 const app = express();
 const PORT = process.env.PORT || 5000;
-const isProd = process.env.NODE_ENV === 'production';
+const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
 
 const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173')
   .split(',')
@@ -31,7 +27,11 @@ const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173')
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        origin.endsWith('.vercel.app')
+      ) {
         return callback(null, true);
       }
       return callback(new Error(`Origin ${origin} not allowed by CORS`));
@@ -95,6 +95,10 @@ app.use((err, req, res, _next) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`VayalVetri AI backend running on port ${PORT} (${isProd ? 'production' : 'development'})`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`VayalVetri AI backend running on port ${PORT} (${isProd ? 'production' : 'development'})`);
+  });
+}
+
+export default app;

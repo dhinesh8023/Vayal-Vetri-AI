@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import { API_URL } from '../config/api';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const AuthContext = createContext(null);
 
 export function getDashboardPath(role) {

@@ -66,12 +66,14 @@ export function CropAnalytics() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    apiClient
-      .get('/mandi/crops')
-      .then((res) => {
-        const list = res.crops || [];
+    Promise.all([apiClient.get('/mandi/crops'), apiClient.get('/mandi/prices?limit=15')])
+      .then(([cRes, pRes]) => {
+        const list = cRes.crops || [];
         setCrops(list);
-        if (list.length > 0) setCropId(String(list[0].id));
+        const recentRows = pRes.prices || [];
+        const preferred =
+          list.find((c) => recentRows.some((p) => p.name_en === c.name_en)) || list[0];
+        if (preferred) setCropId(String(preferred.id));
       })
       .catch((err) => setError(err.message));
   }, []);

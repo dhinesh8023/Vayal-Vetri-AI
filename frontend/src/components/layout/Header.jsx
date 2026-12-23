@@ -16,23 +16,23 @@ export function Header({ onMenuClick }) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-3">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onMenuClick}
-            className="rounded-lg p-2 text-stone-600 hover:bg-stone-100 lg:hidden"
+            className="shrink-0 rounded-lg p-1.5 sm:p-2 text-stone-600 hover:bg-stone-100 lg:hidden"
             aria-label="Toggle navigation"
           >
             <Menu className="h-5 w-5" />
           </button>
 
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-agri-600 text-white shadow-sm">
-              <Sprout className="h-5 w-5" />
+          <Link to="/" className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 sm:h-9 sm:w-9 items-center justify-center rounded-lg bg-agri-600 text-white shadow-sm">
+              <Sprout className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
-            <div>
-              <span className="block text-base font-bold leading-tight text-stone-900">
+            <div className="min-w-0">
+              <span className="block truncate text-sm sm:text-base font-bold leading-tight text-stone-900">
                 {t.brand}
               </span>
               <span className="hidden text-[11px] font-medium text-agri-700 sm:block">
@@ -42,14 +42,14 @@ export function Header({ onMenuClick }) {
           </Link>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           <Button
             variant="outline"
             size="sm"
             onClick={toggleLanguage}
-            className="text-xs sm:text-sm"
+            className="px-2 sm:px-3 text-xs sm:text-sm"
           >
-            <Globe className="h-4 w-4 text-agri-600" />
+            <Globe className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-agri-600" />
             <span>{t.nav.language}</span>
           </Button>
 

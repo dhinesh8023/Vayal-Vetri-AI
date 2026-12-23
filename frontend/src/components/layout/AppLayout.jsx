@@ -19,7 +19,7 @@ export function AppLayout() {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-stone-50 pb-16 lg:pb-0">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-stone-50 pb-16 lg:pb-0">
       <Header onMenuClick={() => setSidebarOpen(true)} />
       <div className="flex flex-1">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />

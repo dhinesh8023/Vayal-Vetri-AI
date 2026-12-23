@@ -15,11 +15,15 @@ export const ORDERED_MIGRATIONS = [
     name: '002_phase2_modernization.sql',
     filePath: path.join(__dirname, 'migrations', '002_phase2_modernization.sql'),
   },
+  {
+    name: '003_phase4_smart_farming.sql',
+    filePath: path.join(__dirname, 'migrations', '003_phase4_smart_farming.sql'),
+  },
 ];
 
 /**
- * Ensures pending SQL migrations (such as 002_phase2_modernization.sql) are applied
- * idempotently to the connected PostgreSQL database.
+ * Ensures pending SQL migrations (002 & 003) are applied idempotently
+ * to the connected PostgreSQL database.
  */
 export async function applyPendingMigrations({ onlyNames } = {}) {
   const client = await pool.connect();
@@ -63,17 +67,20 @@ export async function applyPendingMigrations({ onlyNames } = {}) {
 }
 
 /**
- * Express middleware ensuring Phase 2 schema tables exist in live deployments
- * even before a manual CLI migrate invocation. Skipped in unit-test runner contexts.
+ * Express middleware ensuring Phase 2 and Phase 4 schema tables exist in live
+ * deployments even before a manual CLI migrate invocation. Skipped in unit tests.
  */
 export function ensurePhase2Middleware(_req, _res, next) {
-  if (process.env.NODE_TEST_CONTEXT || (!process.env.DATABASE_URL && process.env.NODE_ENV === 'production')) {
+  if (
+    process.env.NODE_TEST_CONTEXT ||
+    (!process.env.DATABASE_URL && process.env.NODE_ENV === 'production')
+  ) {
     return next();
   }
 
   if (!pendingPromise) {
     pendingPromise = applyPendingMigrations({
-      onlyNames: ['002_phase2_modernization.sql'],
+      onlyNames: ['002_phase2_modernization.sql', '003_phase4_smart_farming.sql'],
     }).catch((err) => {
       pendingPromise = null;
       throw err;

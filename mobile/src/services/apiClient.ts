@@ -176,4 +176,17 @@ export const mobileApi = {
         skipAuth: true,
       }),
   },
+  smartFarming: {
+    detectDisease: (formData: FormData) =>
+      apiRequest('/api/v1/smart-farming/disease-detect', {
+        method: 'POST',
+        body: formData,
+        isFormData: true,
+      }),
+    recommendCrop: (payload: Record<string, unknown>) =>
+      apiRequest('/api/v1/smart-farming/crop-recommend', {
+        method: 'POST',
+        body: payload,
+      }),
+  },
 };

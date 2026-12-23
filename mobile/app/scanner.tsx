@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, View, Text, Image, StyleSheet } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useLanguage } from '../src/context/LanguageContext';
+import { mobileApi } from '../src/services/apiClient';
 import { Card, Badge } from '../src/components/ui/Card';
 import { Button } from '../src/components/ui/Button';
 import { ErrorView } from '../src/components/ui/StateViews';
@@ -9,39 +10,64 @@ import { COLORS } from '../src/theme/colors';
 
 export default function CropScannerScreen() {
   const { lang, t } = useLanguage();
-  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [imageAsset, setImageAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [result, setResult] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const handleCapture = async () => {
     setError('');
+    setResult(null);
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
       setError('Camera permission is required to capture crop leaf photos.');
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({
+    const picked = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
       quality: 0.7,
     });
-    if (!result.canceled && result.assets?.[0]?.uri) {
-      setImageUri(result.assets[0].uri);
+    if (!picked.canceled && picked.assets?.[0]) {
+      setImageAsset(picked.assets[0]);
     }
   };
 
   const handlePickLibrary = async () => {
     setError('');
+    setResult(null);
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       setError('Media library permission is required to select a leaf photo.');
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
+    const picked = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
       quality: 0.7,
     });
-    if (!result.canceled && result.assets?.[0]?.uri) {
-      setImageUri(result.assets[0].uri);
+    if (!picked.canceled && picked.assets?.[0]) {
+      setImageAsset(picked.assets[0]);
+    }
+  };
+
+  const handleAnalyze = async () => {
+    if (!imageAsset) return;
+    setLoading(true);
+    setError('');
+    try {
+      const form = new FormData();
+      form.append('cropName', 'Tomato');
+      form.append('file', {
+        uri: imageAsset.uri,
+        name: imageAsset.fileName || 'leaf.jpg',
+        type: imageAsset.mimeType || 'image/jpeg',
+      } as any);
+      const res: any = await mobileApi.smartFarming.detectDisease(form);
+      setResult(res.data);
+    } catch (err: any) {
+      setError(err.message || 'Leaf screening failed.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -49,12 +75,12 @@ export default function CropScannerScreen() {
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>{t.scanner}</Text>
-        <Badge label="Phase 4 AI Preview" tone="amber" />
+        <Badge label="Preliminary Screening" tone="amber" />
       </View>
       <Text style={styles.sub}>
         {lang === 'ta'
-          ? 'இலை புகைப்படத்தை எடுத்து சரிபார்க்கவும். தானியங்கி நோய் கணிப்பு கட்டம் 4-ல் இணைக்கப்படும்.'
-          : 'Capture or upload a crop leaf image with native camera permissions. Automated CNN disease inference launches in Phase 4.'}
+          ? 'இலை புகைப்படத்தை எடுத்து முதற்கட்ட நோய் ஆய்வுக்கு அனுப்பவும். மருந்து தெளிக்கும் முன் வேளாண் அலுவலரை அணுகவும்.'
+          : 'Capture or upload a crop leaf image for preliminary screening. Always confirm with an agricultural officer before chemical spraying.'}
       </Text>
 
       {error ? <ErrorView message={error} /> : null}
@@ -69,12 +95,29 @@ export default function CropScannerScreen() {
         />
       </Card>
 
-      {imageUri ? (
+      {imageAsset ? (
         <Card>
-          <Image source={{ uri: imageUri }} style={styles.preview} />
-          <Text style={styles.note}>
-            Image staged locally. AI pathology model endpoint connects in Phase 4.
-          </Text>
+          <Image source={{ uri: imageAsset.uri }} style={styles.preview} />
+          <Button
+            title={lang === 'ta' ? 'இலையை ஆய்வு செய்' : 'Analyze Leaf Image'}
+            onPress={handleAnalyze}
+            loading={loading}
+          />
+        </Card>
+      ) : null}
+
+      {result ? (
+        <Card style={styles.resCard}>
+          <Badge label={`Severity: ${result.severity}`} tone="amber" />
+          {(result.predictions || []).map((p: any) => (
+            <View key={p.condition} style={styles.predBox}>
+              <Text style={styles.predTitle}>
+                {lang === 'ta' ? p.condition_ta : p.condition} ({Math.round(p.confidence * 100)}%)
+              </Text>
+              <Text style={styles.predBasis}>{p.basis}</Text>
+            </View>
+          ))}
+          <Text style={styles.disclaimer}>{result.model_info?.limitation}</Text>
         </Card>
       ) : null}
     </ScrollView>
@@ -86,6 +129,10 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   title: { fontSize: 22, fontWeight: '800', color: COLORS.textPrimary },
   sub: { fontSize: 13, color: COLORS.textSecondary, marginBottom: 14, lineHeight: 19 },
-  preview: { width: '100%', height: 220, borderRadius: 12, marginBottom: 10 },
-  note: { fontSize: 12, color: COLORS.harvest, fontWeight: '600' },
+  preview: { width: '100%', height: 220, borderRadius: 12, marginBottom: 12 },
+  resCard: { borderColor: COLORS.primaryBorder, backgroundColor: COLORS.primaryTint },
+  predBox: { marginTop: 10, backgroundColor: COLORS.surface, padding: 10, borderRadius: 10 },
+  predTitle: { fontSize: 14, fontWeight: '700', color: COLORS.textPrimary },
+  predBasis: { fontSize: 12, color: COLORS.textSecondary, marginTop: 3 },
+  disclaimer: { fontSize: 12, color: COLORS.harvest, marginTop: 10, lineHeight: 17 },
 });

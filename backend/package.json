@@ -9,7 +9,7 @@
     "migrate": "node src/db/migrate.js",
     "migrate:seed": "node src/db/migrate.js --seed",
     "seed:demo": "node src/db/seedDemo.js",
-    "test": "node --test tests/netReturn.test.js tests/api.test.js tests/v1.test.js"
+    "test": "node --test tests/netReturn.test.js tests/api.test.js tests/v1.test.js tests/smartFarming.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

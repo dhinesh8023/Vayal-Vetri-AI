@@ -1,160 +1,106 @@
 import { useState, useEffect } from 'react';
 import {
   Sprout,
+  Camera,
+  FlaskConical,
   Droplets,
   Bug,
-  FlaskConical,
-  Camera,
   Calendar,
-  CheckCircle2,
+  TrendingUp,
   Info,
+  CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
+import { API_URL } from '../config/api';
 import { apiClient } from '../services/apiClient';
 import { Card, CardHeader, CardBody } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { LoadingState, ErrorBanner } from '../components/ui/StateViews';
+import { Input } from '../components/ui/Input';
+import { ErrorBanner } from '../components/ui/StateViews';
 
-const CROP_GUIDES = {
-  Tomato: {
-    seasonEn: 'June–July (Kharif) & Nov–Dec (Rabi)',
-    seasonTa: 'ஜூன்–ஜூலை & நவம்பர்–டிசம்பர்',
-    irrigationEn: 'Drip / furrow every 5–7 days; avoid waterlogging during flowering.',
-    irrigationTa: '5–7 நாட்களுக்கு ஒருமுறை சொட்டு நீர்; பூக்கும் பருவத்தில் தேங்காமல் பார்த்துக்கொள்ளவும்.',
-    fertilizerEn: 'Basal FYM 25 t/ha; split N:P:K (75:100:50 kg/ha reference schedule).',
-    fertilizerTa: 'அடி உரம் தொழுவுரம் 25 டன்/ஹெக்டர்; N:P:K (75:100:50 கி.கி/ஹெக்டர்) பிரித்து இடவும்.',
-    harvestEn: '65–80 days after transplanting depending on hybrid.',
-    harvestTa: 'நடவு செய்த 65–80 நாட்களில் அறுவடை.',
-  },
-  Onion: {
-    seasonEn: 'May–June & Oct–Nov (Bellary / Small Onion)',
-    seasonTa: 'மே–ஜூன் & அக்டோபர்–நவம்பர்',
-    irrigationEn: 'Light irrigation every 6–8 days; withhold 10 days before harvest.',
-    irrigationTa: '6–8 நாட்களுக்கு ஒருமுறை லேசான பாசனம்; அறுவடைக்கு 10 நாட்கள் முன் நிறுத்தவும்.',
-    fertilizerEn: 'Sulphur-enriched basal dose with N:P:K (60:60:30 kg/ha reference).',
-    fertilizerTa: 'சல்பர் மற்றும் N:P:K (60:60:30 கி.கி/ஹெக்டர்) அடி உரம்.',
-    harvestEn: '90–110 days when 50% tops fall over.',
-    harvestTa: '50% தாள்கள் சாய்ந்தவுடன் 90–110 நாட்களில் அறுவடை.',
-  },
-  Paddy: {
-    seasonEn: 'Kuruvai (Jun–Jul), Samba (Aug), Navarai (Dec–Jan)',
-    seasonTa: 'குறுவை (ஜூன்–ஜூலை), சம்பா (ஆகஸ்ட்), நவரை (டிச–ஜன)',
-    irrigationEn: 'Alternate Wetting & Drying (2–5 cm thin film until grain dough stage).',
-    irrigationTa: 'மாற்று நனைப்பு மற்றும் காய்ச்சல் முறை (2–5 செ.மீ நீர்).',
-    fertilizerEn: 'Apply Nitrogen in 3–4 splits based on Leaf Colour Chart; Zinc sulphate basal.',
-    fertilizerTa: 'இலை வண்ண அட்டை அடிப்படையில் தழைச்சத்து பிரித்து இடவும்; துத்தநாக சல்பேட்.',
-    harvestEn: '105–135 days depending on short/medium variety.',
-    harvestTa: 'ரகத்தைப் பொறுத்து 105–135 நாட்களில் அறுவடை.',
-  },
-  Turmeric: {
-    seasonEn: 'May–June planting with onset of monsoon',
-    seasonTa: 'மே–ஜூன் பருவமழை தொடக்கத்தில் நடவு',
-    irrigationEn: '15–20 irrigations spaced 7–10 days based on soil moisture.',
-    irrigationTa: 'மண் ஈரப்பதத்திற்கு ஏற்ப 7–10 நாட்களுக்கு ஒருமுறை பாசனம்.',
-    fertilizerEn: 'Mulching with green leaves + split Potash & Boron micronutrient spray.',
-    fertilizerTa: 'பசுந்தழை மூடாக்கு + பொட்டாஷ் மற்றும் போரான் நுண்ணூட்டத் தெளிப்பு.',
-    harvestEn: '8–9 months when leaves dry completely.',
-    harvestTa: 'இலைகள் காய்ந்த 8–9 மாதங்களில் அறுவடை.',
-  },
-};
+const CROP_OPTIONS = [
+  'Tomato',
+  'Paddy (ADT-43)',
+  'Onion',
+  'Turmeric (Finger)',
+  'Brinjal',
+  'Groundnut',
+  'Potato',
+];
 
-const DEFAULT_GUIDE = {
-  seasonEn: 'Check district agro-climatic sowing window with local Uzhavar Maiyam',
-  seasonTa: 'உள்ளூர் உழவர் மையத்தின் பருவக்கால விதைப்பு அட்டவணையைப் பார்க்கவும்',
-  irrigationEn: 'Irrigate based on critical root-zone moisture rather than fixed calendar.',
-  irrigationTa: 'வேர் மண்டல ஈரப்பதத்திற்கு ஏற்ப நீர் பாய்ச்சவும்.',
-  fertilizerEn: 'Soil-test-based NPK + organic compost is recommended before basal application.',
-  fertilizerTa: 'மண் பரிசோதனை அடிப்படையில் NPK மற்றும் இயற்கை உரம் இடவும்.',
-  harvestEn: 'Harvest at physiological maturity for lower post-harvest shrinkage.',
-  harvestTa: 'முதிர்ச்சி பருவத்தில் அறுவடை செய்வது இழப்பைக் குறைக்கும்.',
-};
-
-const txtMap = {
-  en: {
-    title: 'Smart Farming Intelligence',
-    subtitle:
-      'Crop cultivation schedules, soil checklist planner, and Phase 4 Disease Scan preview interface.',
-    previewBadge: 'Reference Guide + Phase 4 AI Preview',
-    cropsHeader: 'Select Crop Guide (Live DB Crops)',
-    season: 'Sowing Window',
-    irrigation: 'Irrigation Practice',
-    fertilizer: 'Nutrient Reference',
-    harvest: 'Harvest Timing',
-    refNote: 'General Tamil Nadu agronomy reference guide (not individualized soil prescription).',
-    soilTitle: 'Soil Health & Moisture Planner',
-    soilSub: 'Interactive self-check before fertilizer or sowing decisions',
-    soilPh: 'Last Soil pH Reading',
-    soilMoisture: 'Field Moisture Condition',
-    soilCheckResult: 'Checklist Summary',
-    diseaseTitle: 'Crop Disease Scanner (UI Preview)',
-    diseaseSub: 'Live leaf image upload preview; CNN AI diagnosis model launches in Phase 4.',
-    uploadLabel: 'Select crop leaf photo (local browser preview only)',
-    comingSoonNote:
-      'Automated disease classification inference is scheduled for Phase 4. Consult your local agricultural officer for urgent symptoms.',
-  },
-  ta: {
-    title: 'ஸ்மார்ட் விவசாய நுண்ணறிவு',
-    subtitle:
-      'பயிர் சாகுபடி கால அட்டவணை, மண் ஆரோக்கிய சரிபார்ப்பு மற்றும் கட்டம் 4 நோய் கண்டறிதல் முன்னோட்டம்.',
-    previewBadge: 'வழிகாட்டி + கட்டம் 4 AI முன்னோட்டம்',
-    cropsHeader: 'பயிர் வழிகாட்டியைத் தேர்ந்தெடுக்கவும்',
-    season: 'விதைப்பு பருவம்',
-    irrigation: 'நீர்ப்பாசன முறை',
-    fertilizer: 'உரப் பரிந்துரை',
-    harvest: 'அறுவடை காலம்',
-    refNote: 'பொதுவான வேளாண் வழிகாட்டி தகவல் (மண் பரிசோதனைக்கு மாற்றாகாது).',
-    soilTitle: 'மண் ஆரோக்கியம் & ஈரப்பதம் திட்டமிடல்',
-    soilSub: 'உரமிடும் முன் எளிய சுய சரிபார்ப்பு',
-    soilPh: 'கடைசி மண் pH அளவு',
-    soilMoisture: 'வயல் ஈரப்பத நிலை',
-    soilCheckResult: 'சரிபார்ப்பு சுருக்கம்',
-    diseaseTitle: 'பயிர் நோய் ஸ்கேனர் (UI முன்னோட்டம்)',
-    diseaseSub: 'இலை புகைப்பட முன்னோட்டம்; AI நோய் கணிப்பு மாதிரி கட்டம் 4-ல் இணைக்கப்படும்.',
-    uploadLabel: 'இலைப் புகைப்படத்தைத் தேர்ந்தெடுக்கவும் (உள்ளூர் முன்னோட்டம்)',
-    comingSoonNote:
-      'தானியங்கி நோய் கண்டறிதல் கட்டம் 4-ல் அறிமுகப்படுத்தப்படும். அவசர அறிகுறிகளுக்கு வேளாண் அலுவலரை அணுகவும்.',
-  },
-};
+const TABS = [
+  { id: 'disease', en: 'Disease Detection', ta: 'நோய் கண்டறிதல்', icon: Camera },
+  { id: 'recommend', en: 'Crop Advisor', ta: 'பயிர் பரிந்துரை', icon: Sprout },
+  { id: 'soil', en: 'Soil & Fertilizer', ta: 'மண் & உரம்', icon: FlaskConical },
+  { id: 'irrigation', en: 'Irrigation & Calendar', ta: 'பாசனம் & நாட்காட்டி', icon: Droplets },
+  { id: 'pest', en: 'Pest & Yield', ta: 'பூச்சி & மகசூல்', icon: Bug },
+];
 
 export function SmartFarming() {
   const { lang } = useLanguage();
-  const txt = txtMap[lang];
-
-  const [crops, setCrops] = useState([]);
-  const [selectedCropName, setSelectedCropName] = useState('Tomato');
-  const [loading, setLoading] = useState(true);
+  const { token } = useAuth();
+  const [tab, setTab] = useState('disease');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  // Interactive soil self-check
-  const [soilPh, setSoilPh] = useState('6.8');
-  const [moisture, setMoisture] = useState('optimal');
-
-  // Local leaf preview URL (Phase 4 UI readiness)
+  // 1. Disease Detection state
+  const [scanCrop, setScanCrop] = useState('Tomato');
+  const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
-  const [fileName, setFileName] = useState('');
+  const [scanResult, setScanResult] = useState(null);
+  const [savedDiseaseReports, setSavedDiseaseReports] = useState([]);
 
-  const loadCrops = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await apiClient.get('/mandi/crops');
-      const list = data.crops || [];
-      setCrops(list);
-      if (list.length > 0 && !list.some((c) => c.name_en.includes(selectedCropName))) {
-        setSelectedCropName(list[0].name_en);
-      }
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // 2. Crop Recommendation state
+  const [recPh, setRecPh] = useState('6.5');
+  const [recSeason, setRecSeason] = useState('kharif');
+  const [recWater, setRecWater] = useState('medium');
+  const [recSoil, setRecSoil] = useState('red');
+  const [recLocation, setRecLocation] = useState('Dharmapuri');
+  const [recTemp, setRecTemp] = useState('27');
+  const [recRain, setRecRain] = useState('75');
+  const [recHistory, setRecHistory] = useState('Onion');
+  const [recResult, setRecResult] = useState(null);
+
+  // 3. Soil & Fertilizer state
+  const [soilCrop, setSoilCrop] = useState('Tomato');
+  const [soilPh, setSoilPh] = useState('6.4');
+  const [soilN, setSoilN] = useState('210');
+  const [soilP, setSoilP] = useState('16');
+  const [soilK, setSoilK] = useState('165');
+  const [soilArea, setSoilArea] = useState('1');
+  const [soilResult, setSoilResult] = useState(null);
+  const [fertResult, setFertResult] = useState(null);
+
+  // 4. Irrigation & Crop Calendar state
+  const [irrCrop, setIrrCrop] = useState('Tomato');
+  const [irrStage, setIrrStage] = useState('flowering');
+  const [irrMoisture, setIrrMoisture] = useState('optimal');
+  const [irrTemp, setIrrTemp] = useState('31');
+  const [irrRainProb, setIrrRainProb] = useState('20');
+  const [sowingDate, setSowingDate] = useState('2026-12-01');
+  const [irrResult, setIrrResult] = useState(null);
+  const [calendarResult, setCalendarResult] = useState(null);
+
+  // 5. Pest & Yield state
+  const [pestCrop, setPestCrop] = useState('Tomato');
+  const [pestSymptoms, setPestSymptoms] = useState('yellowing leaves with white fly and curl');
+  const [pestResult, setPestResult] = useState(null);
+  const [yieldCrop, setYieldCrop] = useState('Tomato');
+  const [yieldArea, setYieldArea] = useState('2');
+  const [yieldSoil, setYieldSoil] = useState('good');
+  const [yieldIrr, setYieldIrr] = useState('drip');
+  const [yieldResult, setYieldResult] = useState(null);
 
   useEffect(() => {
-    loadCrops();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!token) return;
+    apiClient
+      .get('/v1/smart-farming/disease-reports', { token })
+      .then((res) => setSavedDiseaseReports(res?.data?.reports || []))
+      .catch(() => {});
+  }, [token]);
 
   useEffect(() => {
     return () => {
@@ -166,32 +112,171 @@ export function SmartFarming() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setSelectedFile(file);
     setPreviewUrl(URL.createObjectURL(file));
-    setFileName(file.name);
+    setScanResult(null);
+    setError('');
   };
 
-  const matchedKey = Object.keys(CROP_GUIDES).find((key) =>
-    selectedCropName.toLowerCase().includes(key.toLowerCase())
-  );
-  const guide = matchedKey ? CROP_GUIDES[matchedKey] : DEFAULT_GUIDE;
+  const handleDiseaseSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedFile) {
+      setError(lang === 'ta' ? 'தயவுசெய்து இலைப் படத்தைத் தேர்ந்தெடுக்கவும்.' : 'Please choose a leaf photo first.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const form = new FormData();
+      form.append('file', selectedFile);
+      form.append('cropName', scanCrop);
+      const baseOrigin = API_URL.replace(/\/api$/, '');
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch(`${baseOrigin}/api/v1/smart-farming/disease-detect`, {
+        method: 'POST',
+        headers,
+        body: form,
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message || 'Disease screening failed');
+      setScanResult(json.data);
+      if (token) {
+        apiClient
+          .get('/v1/smart-farming/disease-reports', { token })
+          .then((r) => setSavedDiseaseReports(r?.data?.reports || []))
+          .catch(() => {});
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const phNum = Number(soilPh);
-  const phStatus =
-    Number.isNaN(phNum) || !soilPh
-      ? lang === 'ta'
-        ? 'சரியான pH மதிப்பை உள்ளிடவும்'
-        : 'Enter a valid soil pH value'
-      : phNum < 5.8
-      ? lang === 'ta'
-        ? 'அமிலத் தன்மை (சுண்ணாம்பு / டோலமைட் ஆலோசனை பெறவும்)'
-        : 'Acidic range (< 5.8): Consider soil amendment testing before basal fertilizers'
-      : phNum > 7.8
-      ? lang === 'ta'
-        ? 'காரத் தன்மை (ஜிப்சம் & இயற்கை உரம் பரிசீலிக்கவும்)'
-        : 'Alkaline range (> 7.8): Check gypsum & organic matter requirement'
-      : lang === 'ta'
-      ? 'பெரும்பாலான பயிர்களுக்கு ஏற்ற நடுநிலை pH (5.8 – 7.8)'
-      : 'Ideal neutral range (5.8 – 7.8) for most field crops';
+  const handleCropRecommend = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const json = await apiClient.post(
+        '/v1/smart-farming/crop-recommend',
+        {
+          soil_ph: Number(recPh),
+          season: recSeason,
+          water_availability: recWater,
+          soil_type: recSoil,
+          location: recLocation,
+          temperature_c: recTemp ? Number(recTemp) : null,
+          rainfall_mm: recRain ? Number(recRain) : null,
+          historical_crops: recHistory
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        },
+        { token }
+      );
+      setRecResult(json.data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSoilAndFert = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const sRes = await apiClient.post(
+        '/v1/smart-farming/soil-analyze',
+        {
+          crop_name: soilCrop,
+          ph: Number(soilPh),
+          nitrogen: Number(soilN),
+          phosphorus: Number(soilP),
+          potassium: Number(soilK),
+        },
+        { token }
+      );
+      setSoilResult(sRes.data);
+      const p = sRes.data.parameters;
+      const fRes = await apiClient.post('/v1/smart-farming/fertilizer-recommend', {
+        crop_name: soilCrop,
+        area_acres: Number(soilArea) || 1,
+        nitrogen_status: p.nitrogen_kg_ha.status,
+        phosphorus_status: p.phosphorus_kg_ha.status,
+        potassium_status: p.potassium_kg_ha.status,
+      });
+      setFertResult(fRes.data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleIrrigationAndCalendar = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const [iRes, cRes] = await Promise.all([
+        apiClient.post('/v1/smart-farming/irrigation-recommend', {
+          crop_name: irrCrop,
+          growth_stage: irrStage,
+          soil_moisture: irrMoisture,
+          temperature_c: Number(irrTemp) || 30,
+          rain_probability_pct: Number(irrRainProb) || 0,
+        }),
+        apiClient.get(
+          `/v1/smart-farming/crop-calendar?cropName=${encodeURIComponent(irrCrop)}&sowingDate=${encodeURIComponent(sowingDate)}`
+        ),
+      ]);
+      setIrrResult(iRes.data);
+      setCalendarResult(cRes.data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePestIdentify = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const json = await apiClient.post('/v1/smart-farming/pest-identify', {
+        crop_name: pestCrop,
+        symptoms: pestSymptoms,
+      });
+      setPestResult(json.data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleYieldPredict = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const json = await apiClient.post('/v1/smart-farming/yield-predict', {
+        crop_name: yieldCrop,
+        area_acres: Number(yieldArea) || 1,
+        soil_quality: yieldSoil,
+        irrigation_type: yieldIrr,
+      });
+      setYieldResult(json.data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -199,186 +284,546 @@ export function SmartFarming() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-stone-900">
             <Sprout className="h-6 w-6 text-agri-600" />
-            <span>{txt.title}</span>
+            <span>{lang === 'ta' ? 'ஸ்மார்ட் விவசாய AI' : 'Smart Farming AI'}</span>
           </h1>
-          <p className="mt-1 text-sm text-stone-500">{txt.subtitle}</p>
+          <p className="mt-1 text-sm text-stone-500">
+            {lang === 'ta'
+              ? 'நோய் ஆய்வு, பயிர் பரிந்துரை, மண் பகுப்பாய்வு, பாசனம், பூச்சி மற்றும் மகசூல் கணிப்பு.'
+              : 'Live FastAPI intelligence for disease screening, crop advice, soil/NPK, irrigation, pests, calendar, and yield estimates.'}
+          </p>
         </div>
-        <Badge variant="amber">{txt.previewBadge}</Badge>
+        <Badge variant="amber">
+          {lang === 'ta' ? 'மதிப்பீடு — நிபுணர் உறுதிப்பாடு பரிந்துரை' : 'Estimates • Expert Verification Recommended'}
+        </Badge>
       </div>
 
-      {error && <ErrorBanner message={error} onRetry={loadCrops} />}
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-stone-200 pb-3">
+        {TABS.map(({ id, en, ta, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => {
+              setTab(id);
+              setError('');
+            }}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+              tab === id
+                ? 'bg-agri-600 text-white'
+                : 'border border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+            <span>{lang === 'ta' ? ta : en}</span>
+          </button>
+        ))}
+      </div>
 
-      {loading ? (
-        <LoadingState message={lang === 'ta' ? 'பயிர் தகவல்கள் ஏற்றப்படுகின்றன...' : 'Loading crops...'} />
-      ) : (
-        <Card>
-          <CardHeader
-            title={txt.cropsHeader}
-            action={
-              <select
-                value={selectedCropName}
-                onChange={(e) => setSelectedCropName(e.target.value)}
-                aria-label={txt.cropsHeader}
-                className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-stone-800"
-              >
-                {crops.map((c) => (
-                  <option key={c.id} value={c.name_en}>
-                    {lang === 'ta' ? c.name_ta : c.name_en}
-                  </option>
-                ))}
-              </select>
-            }
-          />
-          <CardBody className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-agri-100 bg-agri-50/40 p-4">
-                <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-agri-700">
-                  <Calendar className="h-4 w-4" />
-                  <span>{txt.season}</span>
+      {error && <ErrorBanner message={error} />}
+
+      {/* 1. Disease Detection */}
+      {tab === 'disease' && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader
+              title={lang === 'ta' ? 'இலை நோய் முதற்கட்ட ஆய்வு' : 'Crop Leaf Disease Screening'}
+              subtitle="JPEG, PNG, or WebP up to 5 MB"
+            />
+            <CardBody>
+              <form onSubmit={handleDiseaseSubmit} className="space-y-4">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-600">Crop</label>
+                  <select
+                    value={scanCrop}
+                    onChange={(e) => setScanCrop(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  >
+                    {CROP_OPTIONS.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
                 </div>
-                <p className="text-sm text-stone-800">
-                  {lang === 'ta' ? guide.seasonTa : guide.seasonEn}
+
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-agri-300 bg-agri-50/40 p-6 text-center hover:bg-agri-50">
+                  <Camera className="mb-2 h-7 w-7 text-agri-600" />
+                  <span className="text-sm font-medium text-stone-800">
+                    {selectedFile ? selectedFile.name : 'Select or capture leaf photo'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    onChange={handleFileChange}
+                    className="sr-only"
+                  />
+                </label>
+
+                {previewUrl && (
+                  <img
+                    src={previewUrl}
+                    alt="Selected leaf preview"
+                    className="h-44 w-full rounded-xl border border-stone-200 object-cover"
+                  />
+                )}
+
+                <Button type="submit" disabled={loading}>
+                  {loading ? 'Analyzing...' : 'Run Leaf Screening'}
+                </Button>
+              </form>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title={lang === 'ta' ? 'ஆய்வு முடிவு' : 'Screening Result & Next Steps'} />
+            <CardBody className="space-y-4">
+              {!scanResult ? (
+                <p className="text-sm text-stone-500">
+                  Upload a daylight close-up leaf photo to see preliminary color/lesion-ratio screening, confidence band, and recommended next steps.
                 </p>
-              </div>
-              <div className="rounded-xl border border-stone-200 bg-white p-4">
-                <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-agri-700">
-                  <Droplets className="h-4 w-4" />
-                  <span>{txt.irrigation}</span>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="amber">Severity: {scanResult.severity}</Badge>
+                    <Badge variant="neutral">Mode: {scanResult.decode_mode}</Badge>
+                    {scanResult.savedReportId && (
+                      <Badge variant="green">Saved Report #{scanResult.savedReportId}</Badge>
+                    )}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {scanResult.predictions?.map((p) => (
+                      <div key={p.condition} className="rounded-lg border border-stone-200 bg-stone-50 p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-stone-900">
+                            {lang === 'ta' ? p.condition_ta : p.condition}
+                          </p>
+                          <Badge variant="green">{Math.round(p.confidence * 100)}% conf.</Badge>
+                        </div>
+                        <p className="mt-1 text-xs text-stone-600">{p.basis}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-1 text-xs text-stone-700">
+                    <p className="font-semibold text-stone-900">Recommended Next Steps:</p>
+                    <ul className="list-disc pl-5 space-y-1">
+                      {scanResult.next_steps?.map((s) => (
+                        <li key={s}>{s}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{scanResult.model_info?.limitation}</span>
+                  </p>
+                </>
+              )}
+
+              {savedDiseaseReports.length > 0 && (
+                <div className="border-t border-stone-100 pt-3">
+                  <p className="mb-2 text-xs font-semibold uppercase text-stone-500">
+                    Recent Saved Reports
+                  </p>
+                  <div className="space-y-1.5 text-xs">
+                    {savedDiseaseReports.slice(0, 3).map((r) => (
+                      <div key={r.id} className="flex items-center justify-between rounded bg-stone-50 px-3 py-2">
+                        <span>
+                          <strong>{r.crop_name}</strong>: {r.prediction_label}
+                        </span>
+                        <span className="text-stone-500">
+                          {new Date(r.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <p className="text-sm text-stone-800">
-                  {lang === 'ta' ? guide.irrigationTa : guide.irrigationEn}
-                </p>
-              </div>
-              <div className="rounded-xl border border-stone-200 bg-white p-4">
-                <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-agri-700">
-                  <FlaskConical className="h-4 w-4" />
-                  <span>{txt.fertilizer}</span>
-                </div>
-                <p className="text-sm text-stone-800">
-                  {lang === 'ta' ? guide.fertilizerTa : guide.fertilizerEn}
-                </p>
-              </div>
-              <div className="rounded-xl border border-stone-200 bg-white p-4">
-                <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-agri-700">
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>{txt.harvest}</span>
-                </div>
-                <p className="text-sm text-stone-800">
-                  {lang === 'ta' ? guide.harvestTa : guide.harvestEn}
-                </p>
-              </div>
-            </div>
-            <p className="flex items-center gap-1.5 text-xs text-stone-500">
-              <Info className="h-3.5 w-3.5 shrink-0 text-stone-400" />
-              <span>{txt.refNote}</span>
-            </p>
-          </CardBody>
-        </Card>
+              )}
+            </CardBody>
+          </Card>
+        </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Soil Self-Check Planner */}
-        <Card>
-          <CardHeader title={txt.soilTitle} subtitle={txt.soilSub} />
-          <CardBody className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-stone-600" htmlFor="soil-ph">
-                  {txt.soilPh}
-                </label>
-                <input
-                  id="soil-ph"
-                  type="number"
-                  step="0.1"
-                  min="3"
-                  max="10"
-                  value={soilPh}
-                  onChange={(e) => setSoilPh(e.target.value)}
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label
-                  className="mb-1 block text-xs font-medium text-stone-600"
-                  htmlFor="soil-moisture"
-                >
-                  {txt.soilMoisture}
-                </label>
-                <select
-                  id="soil-moisture"
-                  value={moisture}
-                  onChange={(e) => setMoisture(e.target.value)}
-                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="dry">{lang === 'ta' ? 'வறண்ட நிலை' : 'Dry / Cracking'}</option>
-                  <option value="optimal">{lang === 'ta' ? 'சரியான ஈரப்பதம்' : 'Optimal Moisture'}</option>
-                  <option value="wet">{lang === 'ta' ? 'அதிக ஈரம் / தேக்கம்' : 'Waterlogged'}</option>
-                </select>
-              </div>
-            </div>
+      {/* 2. Crop Recommendation */}
+      {tab === 'recommend' && (
+        <div className="space-y-5">
+          <Card>
+            <CardHeader title="Soil, Climate & Water Inputs" />
+            <CardBody>
+              <form onSubmit={handleCropRecommend} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Input label="Location / District" value={recLocation} onChange={(e) => setRecLocation(e.target.value)} />
+                <Input label="Soil pH" type="number" step="0.1" value={recPh} onChange={(e) => setRecPh(e.target.value)} />
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-600">Season</label>
+                  <select
+                    value={recSeason}
+                    onChange={(e) => setRecSeason(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="kharif">Kharif</option>
+                    <option value="rabi">Rabi</option>
+                    <option value="summer">Summer</option>
+                    <option value="kuruvai">Kuruvai</option>
+                    <option value="samba">Samba</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-600">Water Availability</label>
+                  <select
+                    value={recWater}
+                    onChange={(e) => setRecWater(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                </div>
+                <Input label="Soil Type" value={recSoil} onChange={(e) => setRecSoil(e.target.value)} />
+                <Input label="Avg Temp (°C)" type="number" value={recTemp} onChange={(e) => setRecTemp(e.target.value)} />
+                <Input label="Rainfall (mm)" type="number" value={recRain} onChange={(e) => setRecRain(e.target.value)} />
+                <Input label="Previous Crops (comma)" value={recHistory} onChange={(e) => setRecHistory(e.target.value)} />
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <Button type="submit" disabled={loading}>
+                    {loading ? 'Evaluating...' : 'Recommend Best Crops'}
+                  </Button>
+                </div>
+              </form>
+            </CardBody>
+          </Card>
 
-            <div className="rounded-xl border border-agri-200 bg-agri-50/60 p-4 space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-agri-800">
-                {txt.soilCheckResult}
+          {recResult && (
+            <div className="space-y-3">
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {recResult.recommendations?.map((item, idx) => (
+                  <Card key={item.crop} className={`p-5 ${idx === 0 ? 'border-agri-300 bg-agri-50/50' : ''}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-stone-900">
+                          {lang === 'ta' ? item.name_ta : item.crop}
+                        </p>
+                        <p className="text-xs text-stone-500">
+                          {item.duration_days} days • Water: {item.water_need}
+                        </p>
+                      </div>
+                      <Badge variant="green">{item.suitability_score}/100</Badge>
+                    </div>
+                    <ul className="mt-3 space-y-1 text-xs text-stone-700 list-disc pl-4">
+                      {item.reasons?.slice(0, 3).map((r) => (
+                        <li key={r}>{r}</li>
+                      ))}
+                    </ul>
+                    {item.risks?.length > 0 && (
+                      <p className="mt-2 text-xs text-amber-700">Note: {item.risks[0]}</p>
+                    )}
+                  </Card>
+                ))}
+              </div>
+              <p className="flex items-center gap-1.5 text-xs text-stone-500">
+                <Info className="h-3.5 w-3.5 shrink-0" />
+                <span>{recResult.disclaimer}</span>
               </p>
-              <p className="text-sm text-stone-800">{phStatus}</p>
-              <p className="text-xs text-stone-600">
-                {moisture === 'dry'
-                  ? lang === 'ta'
-                    ? 'பரிந்துரை: உரமிடும் முன் லேசான பாசனம் செய்யவும்.'
-                    : 'Tip: Schedule light pre-irrigation before fertilizer application.'
-                  : moisture === 'wet'
-                  ? lang === 'ta'
-                    ? 'பரிந்துரை: வடிகால் வசதியைச் சரிபார்க்கவும்; தழைச்சத்து தெளிப்பைத் தள்ளிப் போடவும்.'
-                    : 'Tip: Ensure drainage channels are clear before top-dressing nutrients.'
-                  : lang === 'ta'
-                  ? 'வயல் ஈரப்பதம் நிலப் பண்பாட்டிற்கு உகந்தது.'
-                  : 'Field moisture condition is suitable for standard cultivation operations.'}
-              </p>
             </div>
-          </CardBody>
-        </Card>
+          )}
+        </div>
+      )}
 
-        {/* Disease Scanner UI Preview */}
-        <Card>
-          <CardHeader
-            title={txt.diseaseTitle}
-            subtitle={txt.diseaseSub}
-            action={<Badge variant="amber">Phase 4 AI</Badge>}
-          />
-          <CardBody className="space-y-4">
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-agri-300 bg-agri-50/30 p-6 text-center hover:bg-agri-50/60 transition-colors">
-              <Camera className="mb-2 h-7 w-7 text-agri-600" />
-              <span className="text-sm font-medium text-stone-800">{txt.uploadLabel}</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleFileChange}
-                className="sr-only"
-              />
-              <Button type="button" variant="outline" size="sm" className="mt-3 pointer-events-none">
-                <Bug className="h-4 w-4" />
-                <span>{fileName || (lang === 'ta' ? 'படம் தேர்ந்தெடு' : 'Choose Image')}</span>
-              </Button>
-            </label>
+      {/* 3. Soil Analysis & Fertilizer */}
+      {tab === 'soil' && (
+        <div className="space-y-5">
+          <Card>
+            <CardHeader title="Soil Test Readings (Soil Health Card)" />
+            <CardBody>
+              <form onSubmit={handleSoilAndFert} className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-600">Crop</label>
+                  <select
+                    value={soilCrop}
+                    onChange={(e) => setSoilCrop(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  >
+                    {CROP_OPTIONS.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <Input label="pH" type="number" step="0.1" value={soilPh} onChange={(e) => setSoilPh(e.target.value)} />
+                <Input label="N (kg/ha)" type="number" value={soilN} onChange={(e) => setSoilN(e.target.value)} />
+                <Input label="P (kg/ha)" type="number" value={soilP} onChange={(e) => setSoilP(e.target.value)} />
+                <Input label="K (kg/ha)" type="number" value={soilK} onChange={(e) => setSoilK(e.target.value)} />
+                <Input label="Area (Acres)" type="number" step="0.1" value={soilArea} onChange={(e) => setSoilArea(e.target.value)} />
+                <div className="sm:col-span-3 lg:col-span-6">
+                  <Button type="submit" disabled={loading}>
+                    {loading ? 'Analyzing...' : 'Analyze Soil & Fertilizer Plan'}
+                  </Button>
+                </div>
+              </form>
+            </CardBody>
+          </Card>
 
-            {previewUrl && (
-              <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
-                <img
-                  src={previewUrl}
-                  alt="Selected leaf preview"
-                  className="h-40 w-full object-cover"
-                />
-                <div className="px-3 py-2 text-xs text-stone-600">{fileName}</div>
-              </div>
+          {soilResult && (
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Card>
+                <CardHeader title="Soil Nutrient Status" />
+                <CardBody className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    {Object.entries(soilResult.parameters || {})
+                      .filter(([, v]) => v)
+                      .map(([k, v]) => (
+                        <div key={k} className="rounded-lg border border-stone-200 p-3">
+                          <p className="text-xs text-stone-500 uppercase">{k.replace(/_/g, ' ')}</p>
+                          <p className="font-bold text-stone-900">{v.value}</p>
+                          <Badge variant={v.status === 'optimal' ? 'green' : 'amber'}>{v.status}</Badge>
+                        </div>
+                      ))}
+                  </div>
+                  <ul className="list-disc pl-5 text-xs text-stone-700 space-y-1">
+                    {soilResult.guidance?.map((g) => (
+                      <li key={g}>{g}</li>
+                    ))}
+                  </ul>
+                </CardBody>
+              </Card>
+
+              {fertResult && (
+                <Card>
+                  <CardHeader title="Split NPK Fertilizer Reference" />
+                  <CardBody className="space-y-3 text-sm">
+                    <div className="flex gap-3">
+                      <Badge variant="green">N: {fertResult.estimated_nutrients_kg.nitrogen} kg</Badge>
+                      <Badge variant="green">P: {fertResult.estimated_nutrients_kg.phosphorus} kg</Badge>
+                      <Badge variant="green">K: {fertResult.estimated_nutrients_kg.potassium} kg</Badge>
+                    </div>
+                    <ul className="list-disc pl-5 text-xs text-stone-700 space-y-1.5">
+                      {fertResult.schedule?.map((s) => (
+                        <li key={s}>{s}</li>
+                      ))}
+                    </ul>
+                    <p className="text-xs text-amber-800">{fertResult.disclaimer}</p>
+                  </CardBody>
+                </Card>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 4. Irrigation & Crop Calendar */}
+      {tab === 'irrigation' && (
+        <div className="space-y-5">
+          <Card>
+            <CardHeader title="Irrigation Schedule & Crop Calendar" />
+            <CardBody>
+              <form onSubmit={handleIrrigationAndCalendar} className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-600">Crop</label>
+                  <select
+                    value={irrCrop}
+                    onChange={(e) => setIrrCrop(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  >
+                    {CROP_OPTIONS.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-600">Growth Stage</label>
+                  <select
+                    value={irrStage}
+                    onChange={(e) => setIrrStage(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="vegetative">Vegetative</option>
+                    <option value="flowering">Flowering</option>
+                    <option value="fruiting">Fruiting</option>
+                    <option value="maturity">Maturity</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-600">Moisture</label>
+                  <select
+                    value={irrMoisture}
+                    onChange={(e) => setIrrMoisture(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="dry">Dry</option>
+                    <option value="optimal">Optimal</option>
+                    <option value="wet">Wet</option>
+                  </select>
+                </div>
+                <Input label="Temp (°C)" type="number" value={irrTemp} onChange={(e) => setIrrTemp(e.target.value)} />
+                <Input label="Rain Prob (%)" type="number" value={irrRainProb} onChange={(e) => setIrrRainProb(e.target.value)} />
+                <Input label="Sowing Date" type="date" value={sowingDate} onChange={(e) => setSowingDate(e.target.value)} />
+                <div className="sm:col-span-3 lg:col-span-6">
+                  <Button type="submit" disabled={loading}>
+                    <Calendar className="h-4 w-4" />
+                    <span>{loading ? 'Loading...' : 'Generate Schedule & Calendar'}</span>
+                  </Button>
+                </div>
+              </form>
+            </CardBody>
+          </Card>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            {irrResult && (
+              <Card>
+                <CardHeader title="Irrigation Guidance" action={<Badge variant="green">{irrResult.action}</Badge>} />
+                <CardBody className="space-y-2 text-sm">
+                  <p className="font-semibold text-stone-900">{irrResult.summary}</p>
+                  <p className="text-xs text-agri-800">Method: {irrResult.recommended_method}</p>
+                  <ul className="list-disc pl-5 text-xs text-stone-600">
+                    {irrResult.tips?.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                </CardBody>
+              </Card>
             )}
+            {calendarResult && (
+              <Card>
+                <CardHeader title={`${calendarResult.crop} (${calendarResult.duration_days} days)`} />
+                <CardBody className="space-y-2">
+                  {calendarResult.stages?.map((st) => (
+                    <div key={st.stage_en} className="flex items-center justify-between rounded-lg border border-stone-200 px-3 py-2 text-xs">
+                      <span className="font-medium text-stone-900">
+                        {lang === 'ta' ? st.stage_ta : st.stage_en}
+                      </span>
+                      <span className="text-stone-500">
+                        Day {st.start_day}–{st.end_day}
+                        {st.start_date ? ` (${st.start_date})` : ''}
+                      </span>
+                    </div>
+                  ))}
+                </CardBody>
+              </Card>
+            )}
+          </div>
+        </div>
+      )}
 
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              {txt.comingSoonNote}
-            </p>
-          </CardBody>
-        </Card>
-      </div>
+      {/* 5. Pest Identification & Yield Prediction */}
+      {tab === 'pest' && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader title="Pest Symptom Identification (IPM)" />
+            <CardBody className="space-y-4">
+              <form onSubmit={handlePestIdentify} className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-600">Crop</label>
+                  <select
+                    value={pestCrop}
+                    onChange={(e) => setPestCrop(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  >
+                    {CROP_OPTIONS.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <textarea
+                  rows={3}
+                  value={pestSymptoms}
+                  onChange={(e) => setPestSymptoms(e.target.value)}
+                  placeholder="Describe symptoms (e.g. yellowing leaves, white fly, bored fruit, leaf curl)..."
+                  className="w-full rounded-lg border border-stone-300 p-2.5 text-sm"
+                />
+                <Button type="submit" disabled={loading}>Identify Pest Candidates</Button>
+              </form>
+
+              {pestResult && (
+                <div className="space-y-2.5 pt-2">
+                  {pestResult.matches?.map((m) => (
+                    <div key={m.pest} className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-stone-900">
+                          {lang === 'ta' ? m.pest_ta : m.pest}
+                        </span>
+                        <Badge variant="amber">{Math.round(m.confidence * 100)}% match</Badge>
+                      </div>
+                      <ul className="mt-1.5 list-disc pl-4 space-y-0.5 text-stone-700">
+                        {m.ipm_steps?.map((s) => (
+                          <li key={s}>{s}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                  <p className="text-[11px] text-amber-800">{pestResult.disclaimer}</p>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Estimated Yield Prediction" />
+            <CardBody className="space-y-4">
+              <form onSubmit={handleYieldPredict} className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-600">Crop</label>
+                  <select
+                    value={yieldCrop}
+                    onChange={(e) => setYieldCrop(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  >
+                    {CROP_OPTIONS.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <Input label="Area (Acres)" type="number" step="0.1" value={yieldArea} onChange={(e) => setYieldArea(e.target.value)} />
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-600">Soil Quality</label>
+                  <select
+                    value={yieldSoil}
+                    onChange={(e) => setYieldSoil(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="poor">Poor</option>
+                    <option value="average">Average</option>
+                    <option value="good">Good</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-600">Irrigation</label>
+                  <select
+                    value={yieldIrr}
+                    onChange={(e) => setYieldIrr(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="drip">Drip</option>
+                    <option value="canal">Canal / Well</option>
+                    <option value="rainfed">Rainfed</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <Button type="submit" disabled={loading}>
+                    <TrendingUp className="h-4 w-4" />
+                    <span>Estimate Yield Range</span>
+                  </Button>
+                </div>
+              </form>
+
+              {yieldResult && yieldResult.status === 'ok' && (
+                <div className="rounded-xl border border-agri-200 bg-agri-50/60 p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 text-agri-800 text-xs font-semibold">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>Estimated Total Harvest ({yieldResult.area_acres} acres)</span>
+                  </div>
+                  <p className="text-2xl font-bold text-agri-900">
+                    {Number(yieldResult.estimated_total_yield_kg).toLocaleString()} kg
+                  </p>
+                  <p className="text-xs text-stone-600">
+                    Range: {Number(yieldResult.estimated_range_kg.low).toLocaleString()} –{' '}
+                    {Number(yieldResult.estimated_range_kg.high).toLocaleString()} kg (
+                    {Math.round(yieldResult.confidence * 100)}% conf.)
+                  </p>
+                  <p className="text-[11px] text-amber-800">{yieldResult.disclaimer}</p>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

@@ -17,12 +17,14 @@ import { notificationController } from '../../controllers/notificationController
 import { uploadController } from '../../controllers/uploadController.js';
 import { intelligenceV1Controller } from '../../controllers/intelligenceV1Controller.js';
 import smartFarmingRouter from './smartFarming.js';
+import marketIntelligenceRouter from './marketIntelligence.js';
 import { ensurePhase2Middleware } from '../../db/ensureMigrations.js';
 import { sendSuccess } from '../../utils/apiResponse.js';
 
 const router = Router();
 router.use(ensurePhase2Middleware);
 router.use('/smart-farming', smartFarmingRouter);
+router.use('/market-intelligence', marketIntelligenceRouter);
 
 // 1. Health & Versioned Docs
 router.get('/health', asyncHandler(intelligenceV1Controller.health));

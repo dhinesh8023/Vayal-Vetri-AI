@@ -56,6 +56,7 @@ export function PriceForecast() {
   const [marketId, setMarketId] = useState('');
   const [horizonDays, setHorizonDays] = useState(7);
   const [result, setResult] = useState(null);
+  const [demand, setDemand] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -78,12 +79,17 @@ export function PriceForecast() {
     setLoading(true);
     setError('');
     setResult(null);
+    setDemand(null);
 
     try {
-      const data = await apiClient.get(
-        `/forecast?cropId=${cropId}&marketId=${marketId}&horizonDays=${horizonDays}`
-      );
-      setResult(data);
+      const [priceRes, demandRes] = await Promise.all([
+        apiClient.get(`/forecast?cropId=${cropId}&marketId=${marketId}&horizonDays=${horizonDays}`),
+        apiClient
+          .get(`/v1/market-intelligence/demand?cropId=${cropId}&marketId=${marketId}&horizonDays=${horizonDays}`)
+          .catch(() => null),
+      ]);
+      setResult(priceRes);
+      if (demandRes?.data) setDemand(demandRes.data);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -204,6 +210,24 @@ export function PriceForecast() {
                 </p>
               </div>
             </div>
+
+            {demand && demand.status === 'ok' && (
+              <div className="rounded-xl border border-agri-200 bg-agri-50/50 p-4 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-agri-800">
+                    {lang === 'ta' ? 'பயிர் தேவை கணிப்பு' : 'AI Crop Demand Outlook'}
+                  </span>
+                  <Badge variant="green">
+                    {lang === 'ta' ? demand.demand_level_ta : demand.demand_level.toUpperCase()} ({demand.demand_score}/100)
+                  </Badge>
+                </div>
+                <p className="text-sm text-stone-800">{demand.outlook}</p>
+                <p className="text-xs text-stone-500">
+                  Price momentum: {demand.price_momentum_pct > 0 ? '+' : ''}
+                  {demand.price_momentum_pct}% • Confidence: {Math.round(demand.confidence * 100)}%
+                </p>
+              </div>
+            )}
           </CardBody>
         </Card>
       )}

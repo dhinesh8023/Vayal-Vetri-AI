@@ -69,6 +69,26 @@ class TestForecastingModule(unittest.TestCase):
             ["RandomForestRegressor", "SeasonalNaiveBaseline"],
         )
 
+    def test_demand_predict_endpoint(self):
+        start = date(2026, 12, 1)
+        records = [
+            {
+                "source_date": (start + timedelta(days=i)).isoformat(),
+                "modal_price": 2000 + i * 40,
+                "arrival_quantity": 400 - i * 10,
+            }
+            for i in range(10)
+        ]
+        res = client.post(
+            "/demand-predict",
+            json={"crop": "Tomato", "market": "Dharmapuri", "horizon_days": 7, "records": records},
+        )
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertEqual(body["status"], "ok")
+        self.assertIn(body["demand_level"], ["high", "moderate", "low"])
+        self.assertTrue(body["is_estimate"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,42 @@ const EXPENSE_FIELDS = [
   { key: 'otherExpenses', label: 'Other Expenses' },
 ];
 
+export function estimateTransportExpense({
+  distanceKm,
+  quantityKg,
+  vehicleType = 'mini_truck',
+}) {
+  const dist = Number(distanceKm);
+  const qty = Number(quantityKg);
+  if (!Number.isFinite(dist) || dist < 0) {
+    throw new Error('Distance in km must be zero or positive.');
+  }
+  if (!Number.isFinite(qty) || qty <= 0) {
+    throw new Error('Quantity in kg must be a positive number.');
+  }
+
+  const rates = {
+    two_wheeler: { base: 40, perKm: 6, label: 'Two-Wheeler / Auto (< 150 kg)' },
+    mini_truck: { base: 180, perKm: 18, label: 'Mini Truck / Tata Ace (up to 1,500 kg)' },
+    tractor: { base: 250, perKm: 22, label: 'Tractor Trolley (up to 3,000 kg)' },
+    lorry: { base: 500, perKm: 32, label: 'Heavy Lorry (> 3,000 kg)' },
+  };
+  const profile = rates[vehicleType] || rates.mini_truck;
+  const trips = Math.max(1, Math.ceil(qty / (vehicleType === 'two_wheeler' ? 150 : vehicleType === 'lorry' ? 5000 : 1500)));
+  const estimatedCost = Math.round((profile.base + dist * profile.perKm) * trips);
+
+  return {
+    distanceKm: dist,
+    quantityKg: qty,
+    vehicleType: rates[vehicleType] ? vehicleType : 'mini_truck',
+    vehicleLabel: profile.label,
+    estimatedTrips: trips,
+    estimatedTransportExpense: estimatedCost,
+    isEstimate: true,
+    note: 'Estimated round-trip/mandi freight; confirm actual carrier quote before dispatch.',
+  };
+}
+
 export function calculateMarketNetReturns({ quantityKg, markets }) {
   const qty = Number(quantityKg);
   if (!Number.isFinite(qty) || qty <= 0) {

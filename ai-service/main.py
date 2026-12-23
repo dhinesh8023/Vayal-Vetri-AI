@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from forecasting import run_forecast
+from demand_forecasting import forecast_crop_demand
 from smart_farming import (
     analyze_leaf_base64,
     recommend_crops,
@@ -140,6 +141,16 @@ def predict_price(payload: ForecastRequest):
         horizon_days=payload.horizon_days,
         records=payload.records,
         data_source=payload.data_source,
+    )
+
+
+@app.post("/demand-predict")
+def predict_demand(payload: ForecastRequest):
+    return forecast_crop_demand(
+        crop=payload.crop,
+        market=payload.market,
+        horizon_days=payload.horizon_days,
+        records=payload.records,
     )
 
 

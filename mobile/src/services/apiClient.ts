@@ -150,6 +150,17 @@ export const mobileApi = {
         body: payload,
         skipAuth: true,
       }),
+    transportEstimate: (payload: Record<string, unknown>) =>
+      apiRequest('/api/v1/market-intelligence/transport-estimate', {
+        method: 'POST',
+        body: payload,
+        skipAuth: true,
+      }),
+    demand: (cropId: number, marketId: number, horizonDays = 7) =>
+      apiRequest(
+        `/api/v1/market-intelligence/demand?cropId=${cropId}&marketId=${marketId}&horizonDays=${horizonDays}`,
+        { skipAuth: true }
+      ),
   },
   marketplace: {
     listings: (query = '') =>

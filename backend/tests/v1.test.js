@@ -6,6 +6,7 @@ import { getJwtSecret } from '../src/middleware/auth.js';
 import { verifyFileSignature } from '../src/middleware/upload.js';
 import { farmService } from '../src/services/farmService.js';
 import { notificationService } from '../src/services/notificationService.js';
+import { marketplaceModel } from '../src/models/marketplaceModel.js';
 import { createVayalVetriClient } from '../../shared/api/createVayalVetriClient.js';
 
 let server;
@@ -213,6 +214,19 @@ test('Farm & Notification services verify ownership checks with mock DB', async 
     () => notificationService.markRead(888, 1, mockDb),
     (err) => err.statusCode === 404 && err.code === 'NOTIFICATION_NOT_FOUND'
   );
+
+  // Ensure count query bind parameter count matches placeholders when no filters passed
+  let recordedCalls = [];
+  const listingMockDb = {
+    async query(sql, params) {
+      recordedCalls.push({ sql, params });
+      if (sql.includes('COUNT(*)')) return { rows: [{ total: 0 }] };
+      return { rows: [] };
+    },
+  };
+  await marketplaceModel.listOpenListings({ viewerId: 0, isAdmin: false }, listingMockDb);
+  assert.equal(recordedCalls[0].params.length, 0);
+  assert.equal(recordedCalls[1].params.length, 4);
 });
 
 test('Shared Web/Mobile API SDK communicates with /api/v1/net-return and /api/v1/docs', async () => {

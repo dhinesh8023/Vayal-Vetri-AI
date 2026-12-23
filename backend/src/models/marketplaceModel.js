@@ -6,41 +6,41 @@ export const marketplaceModel = {
     db = pool
   ) {
     const offset = (page - 1) * limit;
-    const params = [viewerId, isAdmin];
+    const filterParams = [];
     const conditions = [`pl.moderation_status != 'removed'`];
 
     if (mineOnly) {
-      params.push(viewerId);
-      conditions.push(`pl.farmer_id = $${params.length}`);
+      filterParams.push(viewerId);
+      conditions.push(`pl.farmer_id = $${filterParams.length}`);
     } else {
       conditions.push(`pl.status = 'open'`);
     }
 
     if (crop) {
-      params.push(`%${String(crop).trim().toLowerCase()}%`);
+      filterParams.push(`%${String(crop).trim().toLowerCase()}%`);
       conditions.push(
-        `(LOWER(c.name_en) LIKE $${params.length} OR LOWER(c.name_ta) LIKE $${params.length})`
+        `(LOWER(c.name_en) LIKE $${filterParams.length} OR LOWER(c.name_ta) LIKE $${filterParams.length})`
       );
     }
     if (district) {
-      params.push(String(district).trim().toLowerCase());
-      conditions.push(`LOWER(pl.district) = $${params.length}`);
+      filterParams.push(String(district).trim().toLowerCase());
+      conditions.push(`LOWER(pl.district) = $${filterParams.length}`);
     }
     if (minQty) {
-      params.push(Number(minQty));
-      conditions.push(`pl.quantity >= $${params.length}`);
+      filterParams.push(Number(minQty));
+      conditions.push(`pl.quantity >= $${filterParams.length}`);
     }
     if (maxQty) {
-      params.push(Number(maxQty));
-      conditions.push(`pl.quantity <= $${params.length}`);
+      filterParams.push(Number(maxQty));
+      conditions.push(`pl.quantity <= $${filterParams.length}`);
     }
     if (minPrice) {
-      params.push(Number(minPrice));
-      conditions.push(`pl.expected_price >= $${params.length}`);
+      filterParams.push(Number(minPrice));
+      conditions.push(`pl.expected_price >= $${filterParams.length}`);
     }
     if (maxPrice) {
-      params.push(Number(maxPrice));
-      conditions.push(`pl.expected_price <= $${params.length}`);
+      filterParams.push(Number(maxPrice));
+      conditions.push(`pl.expected_price <= $${filterParams.length}`);
     }
 
     const whereClause = conditions.join(' AND ');
@@ -50,11 +50,16 @@ export const marketplaceModel = {
        JOIN crops c ON c.id = pl.crop_id
        JOIN users u ON u.id = pl.farmer_id
        WHERE ${whereClause} AND u.is_suspended = FALSE`,
-      params
+      filterParams
     );
     const total = countRes.rows[0]?.total || 0;
 
-    const queryParams = [...params, limit, offset];
+    const viewerIdx = filterParams.length + 1;
+    const adminIdx = filterParams.length + 2;
+    const limitIdx = filterParams.length + 3;
+    const offsetIdx = filterParams.length + 4;
+    const queryParams = [...filterParams, viewerId, isAdmin, limit, offset];
+
     const res = await db.query(
       `SELECT pl.id, pl.farmer_id, pl.crop_id, c.name_en, c.name_ta,
               pl.quantity, pl.unit, pl.expected_price, pl.grade,
@@ -63,7 +68,7 @@ export const marketplaceModel = {
               pl.is_demo, pl.created_at,
               fp.full_name AS farmer_name,
               CASE
-                WHEN pl.share_contact = TRUE OR pl.farmer_id = $1 OR $2 = TRUE
+                WHEN pl.share_contact = TRUE OR pl.farmer_id = $${viewerIdx} OR $${adminIdx} = TRUE
                 THEN u.mobile_number
                 ELSE NULL
               END AS farmer_mobile,
@@ -80,7 +85,7 @@ export const marketplaceModel = {
        LEFT JOIN farmer_profiles fp ON fp.user_id = u.id
        WHERE ${whereClause} AND u.is_suspended = FALSE
        ORDER BY pl.created_at DESC
-       LIMIT $${queryParams.length - 1} OFFSET $${queryParams.length}`,
+       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
       queryParams
     );
 

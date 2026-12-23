@@ -1,0 +1,65 @@
+{
+  "expo": {
+    "name": "VayalVetri AI",
+    "slug": "vayalvetri-ai",
+    "scheme": "vayalvetri",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#277842",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ai.vayalvetri.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "VayalVetri AI needs camera access to scan crop leaves for disease inspection and attach produce photos.",
+        "NSPhotoLibraryUsageDescription": "VayalVetri AI needs photo library access to upload crop and produce images.",
+        "NSLocationWhenInUseUsageDescription": "VayalVetri AI uses your location to fetch local district weather and nearby mandi prices."
+      }
+    },
+    "android": {
+      "package": "ai.vayalvetri.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#277842",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow VayalVetri AI to access photos for crop scanning and marketplace listings.",
+          "cameraPermission": "Allow VayalVetri AI to capture crop leaf and produce photos."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow VayalVetri AI to show weather and mandi prices near your district."
+        }
+      ],
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

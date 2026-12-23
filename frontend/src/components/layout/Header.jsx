@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Sprout, Menu, Globe, LogOut } from 'lucide-react';
+import { Sprout, Menu, Globe, LogOut, UserCircle } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../ui/Button';
@@ -54,10 +54,19 @@ export function Header({ onMenuClick }) {
           </Button>
 
           {user ? (
-            <Button variant="outline" size="sm" onClick={handleLogout}>
-              <LogOut className="h-4 w-4 text-stone-600" />
-              <span>Logout</span>
-            </Button>
+            <>
+              <Link
+                to="/profile"
+                className="hidden items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 sm:inline-flex"
+              >
+                <UserCircle className="h-4 w-4 text-agri-600" />
+                <span className="capitalize">{user.role}</span>
+              </Link>
+              <Button variant="outline" size="sm" onClick={handleLogout}>
+                <LogOut className="h-4 w-4 text-stone-600" />
+                <span>{t.nav.logout}</span>
+              </Button>
+            </>
           ) : (
             <>
               <Link to="/login" className="hidden sm:inline-block">

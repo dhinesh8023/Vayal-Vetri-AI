@@ -11,9 +11,9 @@
 
 | Phase | Description | Status | Verification & Notes |
 | --- | --- | --- | --- |
-| **Phase 0** | Existing Project Audit | **Completed** | Complete codebase, 17-table schema, API/security/package/mobile audit documented in [PHASE_0_AUDIT.md](./PHASE_0_AUDIT.md); Node tests, Python AI tests, Vite build, and live Vercel + DB checks verified. |
-| **Phase 1** | Website Enhancement (Full EN/TA UI, `apiClient`, mobile cards, UX polish) | Next (Awaiting Approval) | Scope defined in [PHASE_0_AUDIT.md](./PHASE_0_AUDIT.md#recommended-improvements--phase-1-implementation-plan-phase-1--website-enhancement). |
-| **Phase 2** | Backend Modernization (Standardized responses, refresh tokens, CORS hardening, storage, weather, alerts) | Pending | — |
+| **Phase 0** | Existing Project Audit | **Completed** | Complete codebase, 17-table schema, API/security/package/mobile audit documented in [PHASE_0_AUDIT.md](./PHASE_0_AUDIT.md); Node tests, Python AI tests, Vite build, and live Vercel + DB checks verified (`dbcbaa6`). |
+| **Phase 1** | Website Enhancement (Full EN/TA UI, `apiClient`, Smart Farming, Weather, Crop Analytics, Farmer Profile, mobile cards & bottom nav) | **Completed** | Added `apiClient`, `weatherService` (Open-Meteo), `StateViews`, `SmartFarming`, `Weather`, `CropAnalytics`, `Profile`; upgraded `Home`, `FarmerDashboard`, `SmartMandi`, `NetReturnAI`, `Marketplace`, `Assistant`, `BuyerDashboard`, `AdminDashboard`. |
+| **Phase 2** | Backend Modernization (Standardized responses, refresh tokens, CORS hardening, storage, weather, alerts) | Next (Awaiting Approval) | — |
 | **Phase 3** | Mobile Application Foundation (Expo RN + TS + Expo Router + offline sync) | Pending | — |
 | **Phase 4** | Smart Farming AI (Farms, soil, crop/fertilizer/irrigation, disease scan, yield) | Pending | — |
 | **Phase 5** | Market Intelligence (Forecasting, demand, NetReturn upgrades, automated alerts) | Pending | — |

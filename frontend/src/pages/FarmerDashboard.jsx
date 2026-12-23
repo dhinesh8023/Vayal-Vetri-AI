@@ -13,6 +13,9 @@ import {
   RefreshCw,
   MapPin,
   Clock,
+  CloudSun,
+  PieChart,
+  UserCircle,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -25,10 +28,16 @@ import {
 } from 'recharts';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { apiClient } from '../services/apiClient';
+import {
+  fetchDistrictWeather,
+  findDistrictCoordinates,
+  describeWeatherCode,
+} from '../services/weatherService';
 import { Card, CardHeader, CardBody } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { API_URL } from '../config/api';
+import { LoadingState, ErrorBanner, EmptyState } from '../components/ui/StateViews';
 
 const labels = {
   en: {
@@ -53,12 +62,21 @@ const labels = {
       compare: 'Compare Markets',
       forecast: 'Price Forecast',
       netReturn: 'NetReturn AI',
+      smartFarming: 'Smart Farming',
+      weather: 'Weather Info',
+      analytics: 'Crop Analytics',
       assistant: 'Ask AI Assistant',
       buyers: 'Find Buyers',
+      profile: 'My Profile',
     },
     recentActivity: 'Recent Activity',
     noActivity: 'No recent market comparisons or NetReturn calculations yet.',
     demoBadge: 'Demo Data',
+    weatherCard: 'Local District Weather',
+    viewWeather: '7-Day Forecast',
+    netRecLabel: 'NetReturn AI Recommendation',
+    estNetReturn: 'Est. Net Return',
+    customizeExpenses: 'Customize expenses',
   },
   ta: {
     welcome: 'நல்வரவு',
@@ -82,12 +100,21 @@ const labels = {
       compare: 'சந்தைகளை ஒப்பிடு',
       forecast: 'விலை கணிப்பு',
       netReturn: 'NetReturn AI',
-      assistant: 'AI உதவியாளரிடம் கேளுங்கள்',
+      smartFarming: 'ஸ்மார்ட் விவசாயம்',
+      weather: 'வானிலை தகவல்',
+      analytics: 'பயிர் பகுப்பாய்வு',
+      assistant: 'AI உதவியாளர்',
       buyers: 'வாங்குபவர்களைக் கண்டறியவும்',
+      profile: 'என் சுயவிவரம்',
     },
     recentActivity: 'சமீபத்திய செயல்பாடுகள்',
     noActivity: 'சமீபத்திய சந்தை ஒப்பீடுகள் அல்லது NetReturn கணக்கீடுகள் இல்லை.',
     demoBadge: 'மாதிரி தரவு',
+    weatherCard: 'மாவட்ட நேரடி வானிலை',
+    viewWeather: '7-நாள் வானிலை',
+    netRecLabel: 'NetReturn AI பரிந்துரை',
+    estNetReturn: 'மதிப்பிடப்பட்ட நிகர லாபம்',
+    customizeExpenses: 'செலவுகளைத் திருத்துக',
   },
 };
 
@@ -97,33 +124,35 @@ export function FarmerDashboard() {
   const txt = labels[lang];
 
   const [data, setData] = useState(null);
+  const [weather, setWeather] = useState(null);
+  const [weatherLocation, setWeatherLocation] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedCropId, setSelectedCropId] = useState('');
   const [alertCropId, setAlertCropId] = useState('');
   const [alertPrice, setAlertPrice] = useState('');
-  const [actionNotice, setActionNotice] = useState('');
 
   const fetchDashboard = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`${API_URL}/farmer/dashboard`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to load dashboard');
+      const json = await apiClient.get('/farmer/dashboard', { token });
       setData(json);
       if (json.availableCrops?.length > 0) {
         setSelectedCropId((prev) => prev || String(json.availableCrops[0].id));
         setAlertCropId((prev) => prev || String(json.availableCrops[0].id));
       }
+      const dist = findDistrictCoordinates(json.profile?.district);
+      setWeatherLocation(lang === 'ta' ? dist.nameTa : dist.name);
+      fetchDistrictWeather(dist.lat, dist.lon)
+        .then((w) => setWeather(w))
+        .catch(() => setWeather(null));
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, lang]);
 
   useEffect(() => {
     fetchDashboard();
@@ -131,69 +160,60 @@ export function FarmerDashboard() {
 
   const handleAddCrop = async () => {
     if (!selectedCropId) return;
-    await fetch(`${API_URL}/farmer/saved-crops`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ cropId: Number(selectedCropId) }),
-    });
-    fetchDashboard();
+    try {
+      await apiClient.post('/farmer/saved-crops', { cropId: Number(selectedCropId) }, { token });
+      fetchDashboard();
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const handleRemoveCrop = async (cropId) => {
-    await fetch(`${API_URL}/farmer/saved-crops/${cropId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    fetchDashboard();
+    try {
+      await apiClient.delete(`/farmer/saved-crops/${cropId}`, { token });
+      fetchDashboard();
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const handleCreateAlert = async (e) => {
     e.preventDefault();
     if (!alertCropId || !alertPrice) return;
-    await fetch(`${API_URL}/farmer/alerts`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        cropId: Number(alertCropId),
-        targetPrice: Number(alertPrice),
-      }),
-    });
-    setAlertPrice('');
-    fetchDashboard();
+    try {
+      await apiClient.post(
+        '/farmer/alerts',
+        { cropId: Number(alertCropId), targetPrice: Number(alertPrice) },
+        { token }
+      );
+      setAlertPrice('');
+      fetchDashboard();
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const handleDeleteAlert = async (alertId) => {
-    await fetch(`${API_URL}/farmer/alerts/${alertId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    fetchDashboard();
+    try {
+      await apiClient.delete(`/farmer/alerts/${alertId}`, { token });
+      fetchDashboard();
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   if (loading) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center text-sm text-stone-500">
-        {txt.loading}
-      </div>
-    );
+    return <LoadingState message={txt.loading} />;
   }
 
-  if (error) {
+  if (error && !data) {
     return (
-      <Card className="p-8 text-center">
-        <p className="font-semibold text-red-700">{txt.errorTitle}</p>
-        <p className="mt-1 text-sm text-stone-600">{error}</p>
-        <Button onClick={fetchDashboard} variant="outline" size="sm" className="mt-4">
-          <RefreshCw className="h-4 w-4" />
-          <span>{txt.retry}</span>
-        </Button>
-      </Card>
+      <ErrorBanner
+        title={txt.errorTitle}
+        message={error}
+        onRetry={fetchDashboard}
+        retryLabel={txt.retry}
+      />
     );
   }
 
@@ -211,34 +231,70 @@ export function FarmerDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Welcome Section */}
-      <Card className="border-agri-200 bg-gradient-to-r from-agri-50 to-white p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-agri-700">
-              {txt.welcome}
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-stone-900">
-              {profile?.full_name || 'Farmer'}
-            </h1>
-            <div className="mt-1.5 flex flex-wrap items-center gap-3 text-sm text-stone-600">
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="h-4 w-4 text-agri-600" />
-                {profile?.village || '—'}, {profile?.district || '—'}
-              </span>
-              <Badge variant="green">
-                {txt.languageLabel}: {profile?.preferred_language === 'ta' ? 'தமிழ்' : 'English'}
-              </Badge>
-            </div>
-          </div>
-          <Button variant="outline" size="sm" onClick={fetchDashboard}>
-            <RefreshCw className="h-4 w-4" />
-            <span>{txt.retry}</span>
-          </Button>
-        </div>
-      </Card>
+      {error && (
+        <ErrorBanner title={txt.errorTitle} message={error} onRetry={fetchDashboard} retryLabel={txt.retry} />
+      )}
 
-      {/* 6. Quick Actions */}
+      {/* 1. Welcome & Live District Weather */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="border-agri-200 bg-gradient-to-r from-agri-50 to-white p-6 lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-agri-700">
+                {txt.welcome}
+              </p>
+              <h1 className="mt-1 text-2xl font-bold text-stone-900">
+                {profile?.full_name || 'Farmer'}
+              </h1>
+              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-sm text-stone-600">
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-4 w-4 text-agri-600" />
+                  {profile?.village || '—'}, {profile?.district || '—'}
+                </span>
+                <Badge variant="green">
+                  {txt.languageLabel}: {profile?.preferred_language === 'ta' ? 'தமிழ்' : 'English'}
+                </Badge>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" onClick={fetchDashboard}>
+              <RefreshCw className="h-4 w-4" />
+              <span>{txt.retry}</span>
+            </Button>
+          </div>
+        </Card>
+
+        <Card className="border-stone-200 bg-white p-5">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-agri-700">
+              <CloudSun className="h-4 w-4" />
+              {txt.weatherCard}
+            </span>
+            <Link to="/weather" className="text-xs font-semibold text-agri-700 hover:underline">
+              {txt.viewWeather} →
+            </Link>
+          </div>
+          {weather ? (
+            <div className="mt-3 flex items-baseline justify-between">
+              <div>
+                <p className="text-2xl font-bold text-stone-900">{weather.current.tempC}°C</p>
+                <p className="text-xs text-stone-500">
+                  {weatherLocation} • {describeWeatherCode(weather.current.weatherCode, lang)}
+                </p>
+              </div>
+              <div className="text-right text-xs text-stone-600">
+                <p>{weather.current.humidity}% RH</p>
+                <p>{weather.current.windKmh} km/h</p>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-3 text-xs text-stone-500">
+              {lang === 'ta' ? 'வானிலை விவரங்களைப் பார்க்க சொடுக்கவும்.' : 'Open Weather view for forecast.'}
+            </p>
+          )}
+        </Card>
+      </div>
+
+      {/* 2. Quick Actions */}
       <Card>
         <CardHeader title={txt.quickActions} />
         <CardBody className="flex flex-wrap gap-2.5">
@@ -246,8 +302,12 @@ export function FarmerDashboard() {
             { key: 'compare', to: '/mandi', label: txt.actions.compare, icon: BarChart3 },
             { key: 'forecast', to: '/forecast', label: txt.actions.forecast, icon: TrendingUp },
             { key: 'netReturn', to: '/net-return', label: txt.actions.netReturn, icon: Calculator },
+            { key: 'smartFarming', to: '/smart-farming', label: txt.actions.smartFarming, icon: Sprout },
+            { key: 'weather', to: '/weather', label: txt.actions.weather, icon: CloudSun },
+            { key: 'analytics', to: '/analytics', label: txt.actions.analytics, icon: PieChart },
             { key: 'assistant', to: '/assistant', label: txt.actions.assistant, icon: Bot },
             { key: 'buyers', to: '/marketplace', label: txt.actions.buyers, icon: Handshake },
+            { key: 'profile', to: '/profile', label: txt.actions.profile, icon: UserCircle },
           ].map(({ key, to, label, icon: Icon }) => (
             <Link key={key} to={to}>
               <Button variant="secondary" size="sm">
@@ -264,34 +324,34 @@ export function FarmerDashboard() {
         <Card className="border-agri-200 bg-agri-50/60 p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <Badge variant="green">NetReturn AI Recommendation ({data.netReturnSummary.cropName} • 500 kg)</Badge>
+              <Badge variant="green">
+                {txt.netRecLabel} ({data.netReturnSummary.cropName} • 500 kg)
+              </Badge>
               <h2 className="mt-1.5 text-lg font-bold text-agri-900">
                 {data.netReturnSummary.recommended.marketName}
               </h2>
-              <p className="text-xs text-agri-800 mt-0.5">
-                {data.netReturnSummary.explanation}
-              </p>
+              <p className="text-xs text-agri-800 mt-0.5">{data.netReturnSummary.explanation}</p>
             </div>
             <div className="text-right">
-              <p className="text-xs text-agri-700">Est. Net Return</p>
+              <p className="text-xs text-agri-700">{txt.estNetReturn}</p>
               <p className="text-2xl font-bold text-agri-900">
                 ₹{Number(data.netReturnSummary.recommended.estimatedNetReturn).toLocaleString()}
               </p>
               <Link to="/net-return" className="text-xs font-semibold text-agri-700 hover:underline">
-                Customize expenses →
+                {txt.customizeExpenses} →
               </Link>
             </div>
           </div>
         </Card>
       )}
 
-      {/* 2. Market Overview & 4. Price Trends */}
+      {/* 3. Market Overview & Price Trends */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title={txt.marketOverview} />
           <CardBody className="space-y-3">
             {marketPrices.length === 0 ? (
-              <p className="text-sm text-stone-500">{txt.noPrices}</p>
+              <EmptyState title={txt.noPrices} />
             ) : (
               marketPrices.slice(0, 5).map((item) => (
                 <div
@@ -323,7 +383,7 @@ export function FarmerDashboard() {
           <CardHeader title={txt.priceTrends} />
           <CardBody className="h-72">
             {chartData.length === 0 ? (
-              <p className="text-sm text-stone-500">{txt.noTrends}</p>
+              <EmptyState title={txt.noTrends} />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData}>
@@ -345,7 +405,7 @@ export function FarmerDashboard() {
         </Card>
       </div>
 
-      {/* 3. My Crops & 5. Price Alerts */}
+      {/* 4. My Crops & Price Alerts */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title={txt.myCrops} />
@@ -369,7 +429,7 @@ export function FarmerDashboard() {
             </div>
 
             {savedCrops.length === 0 ? (
-              <p className="text-sm text-stone-500">{txt.noSavedCrops}</p>
+              <EmptyState title={txt.noSavedCrops} icon={Sprout} />
             ) : (
               <div className="space-y-2">
                 {savedCrops.map((crop) => (
@@ -428,7 +488,7 @@ export function FarmerDashboard() {
             </form>
 
             {priceAlerts.length === 0 ? (
-              <p className="text-sm text-stone-500">{txt.noAlerts}</p>
+              <EmptyState title={txt.noAlerts} icon={Bell} />
             ) : (
               <div className="space-y-2">
                 {priceAlerts.map((alert) => (
@@ -456,12 +516,12 @@ export function FarmerDashboard() {
         </Card>
       </div>
 
-      {/* 7. Recent Activity */}
+      {/* 5. Recent Activity */}
       <Card>
         <CardHeader title={txt.recentActivity} />
         <CardBody>
           {recentActivity.length === 0 ? (
-            <p className="text-sm text-stone-500">{txt.noActivity}</p>
+            <EmptyState title={txt.noActivity} icon={Clock} />
           ) : (
             <div className="space-y-3">
               {recentActivity.map((act) => (
@@ -472,12 +532,12 @@ export function FarmerDashboard() {
                   <div className="flex items-center gap-2">
                     <Clock className="h-4 w-4 text-agri-600" />
                     <span>
-                      <strong>{lang === 'ta' ? act.name_ta : act.name_en}</strong> at{' '}
+                      <strong>{lang === 'ta' ? act.name_ta : act.name_en}</strong> •{' '}
                       {act.market_name} ({act.quantity} {act.unit})
                     </span>
                   </div>
                   <span className="font-semibold text-agri-700">
-                    Net: ₹{Number(act.net_profit).toLocaleString()}
+                    ₹{Number(act.net_profit).toLocaleString()}
                   </span>
                 </div>
               ))}

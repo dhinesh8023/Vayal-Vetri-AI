@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { TrendingUp, AlertCircle, Info } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { apiClient } from '../services/apiClient';
 import { Card, CardHeader, CardBody } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { API_URL } from '../config/api';
+import { ErrorBanner } from '../components/ui/StateViews';
 
 const labels = {
   en: {
@@ -22,6 +23,8 @@ const labels = {
     source: 'Data Source',
     lastUpdated: 'Last Updated',
     estimateBadge: 'Statistical Estimate',
+    insufficientTitle: 'Insufficient Historical Data',
+    loadErr: 'Failed to load crops and markets.',
   },
   ta: {
     title: 'AI விலை கணிப்பு',
@@ -38,6 +41,8 @@ const labels = {
     source: 'தரவு மூலம்',
     lastUpdated: 'கடைசி புதுப்பிப்பு',
     estimateBadge: 'புள்ளியியல் மதிப்பீடு',
+    insufficientTitle: 'போதுமான வரலாற்றுத் தரவு இல்லை',
+    loadErr: 'பயிர்கள் மற்றும் சந்தைகளை ஏற்ற முடியவில்லை.',
   },
 };
 
@@ -55,10 +60,7 @@ export function PriceForecast() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([
-      fetch(`${API_URL}/mandi/crops`).then((r) => r.json()),
-      fetch(`${API_URL}/mandi/markets`).then((r) => r.json()),
-    ])
+    Promise.all([apiClient.get('/mandi/crops'), apiClient.get('/mandi/markets')])
       .then(([cData, mData]) => {
         const cList = cData.crops || [];
         const mList = mData.markets || [];
@@ -67,8 +69,8 @@ export function PriceForecast() {
         if (cList.length > 0) setCropId(String(cList[0].id));
         if (mList.length > 0) setMarketId(String(mList[0].id));
       })
-      .catch(() => setError('Failed to load crops and markets.'));
-  }, []);
+      .catch(() => setError(txt.loadErr));
+  }, [txt.loadErr]);
 
   const handlePredict = async (e) => {
     e.preventDefault();
@@ -78,11 +80,9 @@ export function PriceForecast() {
     setResult(null);
 
     try {
-      const res = await fetch(
-        `${API_URL}/forecast?cropId=${cropId}&marketId=${marketId}&horizonDays=${horizonDays}`
+      const data = await apiClient.get(
+        `/forecast?cropId=${cropId}&marketId=${marketId}&horizonDays=${horizonDays}`
       );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Forecast request failed');
       setResult(data);
     } catch (err) {
       setError(err.message);
@@ -148,18 +148,14 @@ export function PriceForecast() {
         </CardBody>
       </Card>
 
-      {error && (
-        <Card className="border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          {error}
-        </Card>
-      )}
+      {error && <ErrorBanner message={error} />}
 
       {result && result.status === 'insufficient_data' && (
         <Card className="border-amber-200 bg-amber-50 p-5">
           <div className="flex items-start gap-3">
             <AlertCircle className="mt-0.5 h-5 w-5 text-amber-700" />
             <div>
-              <p className="font-semibold text-amber-900">Insufficient Historical Data</p>
+              <p className="font-semibold text-amber-900">{txt.insufficientTitle}</p>
               <p className="mt-1 text-sm text-amber-800">{result.message}</p>
             </div>
           </div>
@@ -204,8 +200,7 @@ export function PriceForecast() {
               <div>
                 <p className="font-medium text-stone-800">{result.disclaimer}</p>
                 <p className="mt-0.5">
-                  {txt.source}: {result.data_source} • {txt.lastUpdated}:{' '}
-                  {result.last_updated_date}
+                  {txt.source}: {result.data_source} • {txt.lastUpdated}: {result.last_updated_date}
                 </p>
               </div>
             </div>

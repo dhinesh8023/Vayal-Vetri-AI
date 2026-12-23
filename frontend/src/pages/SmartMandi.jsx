@@ -11,10 +11,11 @@ import {
   Legend,
 } from 'recharts';
 import { useLanguage } from '../context/LanguageContext';
+import { apiClient } from '../services/apiClient';
 import { Card, CardHeader, CardBody } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { API_URL } from '../config/api';
+import { LoadingState, ErrorBanner, EmptyState } from '../components/ui/StateViews';
 
 const labels = {
   en: {
@@ -103,10 +104,7 @@ export function SmartMandi() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([
-      fetch(`${API_URL}/mandi/crops`).then((r) => r.json()),
-      fetch(`${API_URL}/mandi/markets`).then((r) => r.json()),
-    ])
+    Promise.all([apiClient.get('/mandi/crops'), apiClient.get('/mandi/markets')])
       .then(([cData, mData]) => {
         setCrops(cData.crops || []);
         setMarkets(mData.markets || []);
@@ -151,17 +149,10 @@ export function SmartMandi() {
       params.set('page', String(page));
       params.set('limit', '15');
 
-      const [pRes, hRes] = await Promise.all([
-        fetch(`${API_URL}/mandi/prices?${params.toString()}`),
-        fetch(`${API_URL}/mandi/history?${params.toString()}`),
+      const [pJson, hJson] = await Promise.all([
+        apiClient.get(`/mandi/prices?${params.toString()}`),
+        apiClient.get(`/mandi/history?${params.toString()}`),
       ]);
-
-      if (!pRes.ok || !hRes.ok) {
-        throw new Error(txt.error);
-      }
-
-      const pJson = await pRes.json();
-      const hJson = await hRes.json();
       setPrices(pJson.prices || []);
       if (pJson.pagination) setPagination(pJson.pagination);
       setHistory(hJson.history || []);
@@ -297,14 +288,9 @@ export function SmartMandi() {
       </Card>
 
       {loading ? (
-        <div className="py-12 text-center text-sm text-stone-500">{txt.loading}</div>
+        <LoadingState message={txt.loading} />
       ) : error ? (
-        <Card className="p-8 text-center">
-          <p className="text-sm font-medium text-red-700">{error}</p>
-          <Button variant="outline" size="sm" onClick={fetchMandiData} className="mt-3">
-            {txt.retry}
-          </Button>
-        </Card>
+        <ErrorBanner message={error} onRetry={fetchMandiData} retryLabel={txt.retry} />
       ) : (
         <>
           {/* Price History Chart */}
@@ -312,7 +298,7 @@ export function SmartMandi() {
             <CardHeader title={txt.historyTitle} />
             <CardBody className="h-72">
               {chartData.length === 0 ? (
-                <p className="text-sm text-stone-500">{txt.noHistory}</p>
+                <EmptyState title={txt.noHistory} compact />
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={chartData}>
@@ -330,74 +316,114 @@ export function SmartMandi() {
             </CardBody>
           </Card>
 
-          {/* Market Comparison Table */}
+          {/* Market Comparison Table + Mobile Cards */}
           <Card>
             <CardHeader
               title={txt.tableTitle}
               action={<Filter className="h-4 w-4 text-stone-400" />}
             />
-            <CardBody className="overflow-x-auto p-0">
+            <CardBody className="p-0">
               {prices.length === 0 ? (
-                <p className="p-5 text-sm text-stone-500">{txt.noPrices}</p>
+                <div className="p-5">
+                  <EmptyState title={txt.noPrices} />
+                </div>
               ) : (
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase text-stone-500">
-                    <tr>
-                      <th className="px-4 py-3">{txt.cols.market}</th>
-                      <th className="px-4 py-3">{txt.cols.crop}</th>
-                      <th className="px-4 py-3">{txt.cols.min}</th>
-                      <th className="px-4 py-3">{txt.cols.modal}</th>
-                      <th className="px-4 py-3">{txt.cols.max}</th>
-                      <th className="px-4 py-3">{txt.cols.arrival}</th>
-                      <th className="px-4 py-3">{txt.cols.source}</th>
-                      <th className="px-4 py-3">{txt.cols.date}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100">
+                <>
+                  {/* Mobile Card List (< sm) */}
+                  <div className="divide-y divide-stone-100 sm:hidden">
                     {prices.map((row) => (
-                      <tr key={row.id} className="hover:bg-stone-50/70">
-                        <td className="px-4 py-3 font-medium text-stone-900">
-                          {row.market_name}
-                          <span className="block text-xs font-normal text-stone-500">
-                            {row.district}, {row.state}
+                      <div key={row.id} className="p-4 space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-semibold text-stone-900">
+                              {lang === 'ta' ? row.name_ta : row.name_en}
+                            </p>
+                            <p className="text-xs text-stone-500">
+                              {row.market_name} ({row.district})
+                            </p>
+                          </div>
+                          <p className="text-sm font-bold text-agri-700">
+                            ₹{Number(row.modal_price).toLocaleString()} / {row.unit}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600">
+                          <span>
+                            {txt.cols.min}: ₹{Number(row.min_price).toLocaleString()} • {txt.cols.max}: ₹
+                            {Number(row.max_price).toLocaleString()}
                           </span>
-                        </td>
-                        <td className="px-4 py-3 text-stone-800">
-                          {lang === 'ta' ? row.name_ta : row.name_en}
-                        </td>
-                        <td className="px-4 py-3 text-stone-600">
-                          ₹{Number(row.min_price).toLocaleString()}
-                        </td>
-                        <td className="px-4 py-3 font-semibold text-agri-700">
-                          ₹{Number(row.modal_price).toLocaleString()} / {row.unit}
-                        </td>
-                        <td className="px-4 py-3 text-stone-600">
-                          ₹{Number(row.max_price).toLocaleString()}
-                        </td>
-                        <td className="px-4 py-3 text-stone-600">
-                          {row.arrival_quantity
-                            ? `${Number(row.arrival_quantity).toLocaleString()} ${row.unit}`
-                            : '—'}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="block text-xs text-stone-700">{row.source_name}</span>
-                          <Badge
-                            variant={row.is_demo ? 'amber' : 'green'}
-                            className="mt-1"
-                          >
+                          <Badge variant={row.is_demo ? 'amber' : 'green'}>
                             {row.is_demo ? txt.demoBadge : txt.verifiedBadge}
                           </Badge>
-                        </td>
-                        <td className="px-4 py-3 text-xs text-stone-600">
-                          {new Date(row.source_date).toLocaleDateString()}
-                          <span className="block text-[11px] text-stone-400">
-                            {row.data_type || (row.is_demo ? 'demo' : 'verified')}
-                          </span>
-                        </td>
-                      </tr>
+                        </div>
+                        <p className="text-[11px] text-stone-400">
+                          {row.source_name} • {new Date(row.source_date).toLocaleDateString()}
+                        </p>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
+                  </div>
+
+                  {/* Desktop Table (>= sm) */}
+                  <div className="hidden overflow-x-auto sm:block">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase text-stone-500">
+                        <tr>
+                          <th className="px-4 py-3">{txt.cols.market}</th>
+                          <th className="px-4 py-3">{txt.cols.crop}</th>
+                          <th className="px-4 py-3">{txt.cols.min}</th>
+                          <th className="px-4 py-3">{txt.cols.modal}</th>
+                          <th className="px-4 py-3">{txt.cols.max}</th>
+                          <th className="px-4 py-3">{txt.cols.arrival}</th>
+                          <th className="px-4 py-3">{txt.cols.source}</th>
+                          <th className="px-4 py-3">{txt.cols.date}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-stone-100">
+                        {prices.map((row) => (
+                          <tr key={row.id} className="hover:bg-stone-50/70">
+                            <td className="px-4 py-3 font-medium text-stone-900">
+                              {row.market_name}
+                              <span className="block text-xs font-normal text-stone-500">
+                                {row.district}, {row.state}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-stone-800">
+                              {lang === 'ta' ? row.name_ta : row.name_en}
+                            </td>
+                            <td className="px-4 py-3 text-stone-600">
+                              ₹{Number(row.min_price).toLocaleString()}
+                            </td>
+                            <td className="px-4 py-3 font-semibold text-agri-700">
+                              ₹{Number(row.modal_price).toLocaleString()} / {row.unit}
+                            </td>
+                            <td className="px-4 py-3 text-stone-600">
+                              ₹{Number(row.max_price).toLocaleString()}
+                            </td>
+                            <td className="px-4 py-3 text-stone-600">
+                              {row.arrival_quantity
+                                ? `${Number(row.arrival_quantity).toLocaleString()} ${row.unit}`
+                                : '—'}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className="block text-xs text-stone-700">{row.source_name}</span>
+                              <Badge
+                                variant={row.is_demo ? 'amber' : 'green'}
+                                className="mt-1"
+                              >
+                                {row.is_demo ? txt.demoBadge : txt.verifiedBadge}
+                              </Badge>
+                            </td>
+                            <td className="px-4 py-3 text-xs text-stone-600">
+                              {new Date(row.source_date).toLocaleDateString()}
+                              <span className="block text-[11px] text-stone-400">
+                                {row.data_type || (row.is_demo ? 'demo' : 'verified')}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </CardBody>
             {pagination.totalPages > 1 && (

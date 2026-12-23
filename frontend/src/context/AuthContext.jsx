@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect } from 'react';
-import { API_URL } from '../config/api';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { apiClient } from '../services/apiClient';
 
 const AuthContext = createContext(null);
 
@@ -14,35 +14,37 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem('vv_token'));
   const [loading, setLoading] = useState(Boolean(localStorage.getItem('vv_token')));
 
+  const clearSession = useCallback(() => {
+    localStorage.removeItem('vv_token');
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  useEffect(() => {
+    const onUnauthorized = () => clearSession();
+    window.addEventListener('vayalvetri:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('vayalvetri:unauthorized', onUnauthorized);
+  }, [clearSession]);
+
   useEffect(() => {
     if (!token) {
       setLoading(false);
       return;
     }
 
-    fetch(`${API_URL}/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => (res.ok ? res.json() : Promise.reject()))
+    apiClient
+      .get('/auth/me', { token })
       .then((data) => setUser(data.user))
-      .catch(() => {
-        localStorage.removeItem('vv_token');
-        setToken(null);
-        setUser(null);
-      })
+      .catch(() => clearSession())
       .finally(() => setLoading(false));
-  }, [token]);
+  }, [token, clearSession]);
 
   async function login(identifier, password) {
-    const res = await fetch(`${API_URL}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier, password }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || 'Login failed');
-    }
+    const data = await apiClient.post(
+      '/auth/login',
+      { identifier, password },
+      { skipAuth: true }
+    );
     localStorage.setItem('vv_token', data.token);
     setToken(data.token);
     setUser(data.user);
@@ -50,15 +52,7 @@ export function AuthProvider({ children }) {
   }
 
   async function register(payload) {
-    const res = await fetch(`${API_URL}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || 'Registration failed');
-    }
+    const data = await apiClient.post('/auth/register', payload, { skipAuth: true });
     localStorage.setItem('vv_token', data.token);
     setToken(data.token);
     setUser(data.user);
@@ -67,13 +61,11 @@ export function AuthProvider({ children }) {
 
   async function logout() {
     try {
-      await fetch(`${API_URL}/auth/logout`, { method: 'POST' });
+      await apiClient.post('/auth/logout', {}, { token });
     } catch {
       // Ignore network errors on logout
     }
-    localStorage.removeItem('vv_token');
-    setToken(null);
-    setUser(null);
+    clearSession();
   }
 
   return (

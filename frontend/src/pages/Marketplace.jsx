@@ -13,15 +13,96 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { apiClient } from '../services/apiClient';
 import { Card, CardHeader, CardBody } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { API_URL } from '../config/api';
+import { LoadingState, ErrorBanner, EmptyState } from '../components/ui/StateViews';
+
+const labels = {
+  en: {
+    title: 'Farmer-to-Buyer Marketplace',
+    subtitle: 'Direct produce listings, transparent pricing, and verified buyer enquiries.',
+    createTitle: 'Create Produce Listing',
+    crop: 'Crop',
+    availQty: 'Available Quantity',
+    unit: 'Unit',
+    expPrice: 'Expected Price (₹ / unit)',
+    village: 'Village',
+    district: 'District',
+    landmark: 'Specific Location / Landmark',
+    harvestDate: 'Harvest / Availability Date',
+    shareMobile: 'Share mobile number with buyers',
+    publishBtn: 'Publish Listing',
+    searchCrop: 'Search by crop (e.g. Tomato, Paddy)',
+    filterDistrict: 'Filter by district (e.g. Dharmapuri)',
+    minQty: 'Minimum quantity',
+    maxPrice: 'Max price (₹/unit)',
+    loading: 'Loading listings...',
+    empty: 'No produce listings found.',
+    farmerLabel: 'Farmer',
+    qtyLabel: 'Quantity',
+    priceLabel: 'Expected Price',
+    availableLabel: 'Available',
+    contactLabel: 'Contact',
+    contactHidden: 'Contact hidden by farmer privacy setting',
+    edit: 'Edit',
+    del: 'Delete',
+    save: 'Save',
+    cancel: 'Cancel',
+    sendEnquiry: 'Send Enquiry',
+    report: 'Report',
+    receivedEnq: 'Received Buyer Enquiries',
+    sentEnq: 'My Sent Enquiries',
+    noEnq: 'No enquiries yet.',
+    accept: 'Accept',
+    decline: 'Decline',
+  },
+  ta: {
+    title: 'விவசாயி–வாங்குபவர் நேரடி சந்தை',
+    subtitle: 'நேரடி விளைபொருள் பட்டியல்கள், வெளிப்படையான விலை மற்றும் வாங்குபவர் விசாரணைகள்.',
+    createTitle: 'புதிய விளைபொருள் பட்டியல் சேர்க்க',
+    crop: 'பயிர்',
+    availQty: 'கிடைக்கும் அளவு',
+    unit: 'அலகு',
+    expPrice: 'எதிர்பார்க்கும் விலை (₹ / அலகு)',
+    village: 'கிராமம்',
+    district: 'மாவட்டம்',
+    landmark: 'அருகிலுள்ள அடையாளம்',
+    harvestDate: 'அறுவடை / கிடைக்கும் தேதி',
+    shareMobile: 'கைபேசி எண்ணை வாங்குபவர்களுடன் பகிர்',
+    publishBtn: 'பட்டியலை வெளியிடு',
+    searchCrop: 'பயிர் தேடுக (எ.கா. Tomato, Paddy)',
+    filterDistrict: 'மாவட்டம் மூலம் வடிகட்டு',
+    minQty: 'குறைந்தபட்ச அளவு',
+    maxPrice: 'அதிகபட்ச விலை (₹/அலகு)',
+    loading: 'பட்டியல்கள் ஏற்றப்படுகின்றன...',
+    empty: 'விளைபொருள் பட்டியல்கள் எதுவும் இல்லை.',
+    farmerLabel: 'விவசாயி',
+    qtyLabel: 'அளவு',
+    priceLabel: 'எதிர்பார்க்கும் விலை',
+    availableLabel: 'கிடைக்கும் தேதி',
+    contactLabel: 'தொடர்பு',
+    contactHidden: 'தனியுரிமை அமைப்பால் எண் மறைக்கப்பட்டுள்ளது',
+    edit: 'திருத்து',
+    del: 'நீக்கு',
+    save: 'சேமி',
+    cancel: 'ரத்து',
+    sendEnquiry: 'விசாரணை அனுப்பு',
+    report: 'புகார்',
+    receivedEnq: 'வந்த வாங்குபவர் விசாரணைகள்',
+    sentEnq: 'அனுப்பிய விசாரணைகள்',
+    noEnq: 'விசாரணைகள் இன்னும் இல்லை.',
+    accept: 'ஏற்றுக்கொள்',
+    decline: 'நிராகரி',
+  },
+};
 
 export function Marketplace() {
   const { lang } = useLanguage();
   const { user, token } = useAuth();
+  const txt = labels[lang];
 
   const [crops, setCrops] = useState([]);
   const [listings, setListings] = useState([]);
@@ -30,13 +111,11 @@ export function Marketplace() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  // Buyer search/filter
   const [searchCrop, setSearchCrop] = useState('');
   const [filterDistrict, setFilterDistrict] = useState('');
   const [minQty, setMinQty] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
 
-  // Farmer create form
   const [cropId, setCropId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [unit, setUnit] = useState('kg');
@@ -47,12 +126,10 @@ export function Marketplace() {
   const [harvestDate, setHarvestDate] = useState('');
   const [shareContact, setShareContact] = useState(true);
 
-  // Farmer inline edit
   const [editingId, setEditingId] = useState(null);
   const [editQty, setEditQty] = useState('');
   const [editPrice, setEditPrice] = useState('');
 
-  // Buyer enquiry modal/inline form
   const [enquiryListingId, setEnquiryListingId] = useState(null);
   const [enquiryMsg, setEnquiryMsg] = useState('');
   const [offeredPrice, setOfferedPrice] = useState('');
@@ -69,15 +146,10 @@ export function Marketplace() {
       if (minQty) params.set('minQty', minQty);
       if (maxPrice) params.set('maxPrice', maxPrice);
 
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const [cRes, lRes] = await Promise.all([
-        fetch(`${API_URL}/mandi/crops`),
-        fetch(`${API_URL}/marketplace/listings?${params.toString()}`, { headers }),
+      const [cJson, lJson] = await Promise.all([
+        apiClient.get('/mandi/crops'),
+        apiClient.get(`/marketplace/listings?${params.toString()}`, { token }),
       ]);
-
-      const cJson = await cRes.json();
-      const lJson = await lRes.json();
-      if (!lRes.ok) throw new Error(lJson.error || 'Failed to load listings.');
 
       const cList = cJson.crops || [];
       setCrops(cList);
@@ -85,11 +157,8 @@ export function Marketplace() {
       setListings(lJson.listings || []);
 
       if (token && (user?.role === 'farmer' || user?.role === 'buyer')) {
-        const eRes = await fetch(`${API_URL}/marketplace/enquiries`, { headers });
-        if (eRes.ok) {
-          const eJson = await eRes.json();
-          setEnquiries(eJson.enquiries || []);
-        }
+        const eJson = await apiClient.get('/marketplace/enquiries', { token });
+        setEnquiries(eJson.enquiries || []);
       }
     } catch (err) {
       setError(err.message);
@@ -107,13 +176,9 @@ export function Marketplace() {
     setNotice('');
     setError('');
     try {
-      const res = await fetch(`${API_URL}/marketplace/listings`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
+      await apiClient.post(
+        '/marketplace/listings',
+        {
           cropId: Number(cropId),
           quantity: Number(quantity),
           unit,
@@ -123,10 +188,9 @@ export function Marketplace() {
           location,
           harvestDate: harvestDate || null,
           shareContact,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to create listing');
+        },
+        { token }
+      );
       setNotice('Produce listing published!');
       setQuantity('');
       setExpectedPrice('');
@@ -139,19 +203,14 @@ export function Marketplace() {
 
   const handleSaveEdit = async (listing) => {
     try {
-      const res = await fetch(`${API_URL}/marketplace/listings/${listing.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
+      await apiClient.put(
+        `/marketplace/listings/${listing.id}`,
+        {
           quantity: Number(editQty),
           expectedPrice: Number(editPrice),
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to update listing');
+        },
+        { token }
+      );
       setEditingId(null);
       setNotice('Listing updated.');
       loadData();
@@ -162,14 +221,7 @@ export function Marketplace() {
 
   const handleDeleteListing = async (id) => {
     try {
-      const res = await fetch(`${API_URL}/marketplace/listings/${id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const json = await res.json();
-        throw new Error(json.error || 'Failed to delete listing');
-      }
+      await apiClient.delete(`/marketplace/listings/${id}`, { token });
       setNotice('Listing deleted.');
       loadData();
     } catch (err) {
@@ -180,23 +232,15 @@ export function Marketplace() {
   const handleSendEnquiry = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch(
-        `${API_URL}/marketplace/listings/${enquiryListingId}/enquiries`,
+      await apiClient.post(
+        `/marketplace/listings/${enquiryListingId}/enquiries`,
         {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            offeredPrice: offeredPrice ? Number(offeredPrice) : undefined,
-            requestedQuantity: reqQty ? Number(reqQty) : undefined,
-            message: enquiryMsg,
-          }),
-        }
+          offeredPrice: offeredPrice ? Number(offeredPrice) : undefined,
+          requestedQuantity: reqQty ? Number(reqQty) : undefined,
+          message: enquiryMsg,
+        },
+        { token }
       );
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to send enquiry');
       setEnquiryListingId(null);
       setEnquiryMsg('');
       setOfferedPrice('');
@@ -210,15 +254,7 @@ export function Marketplace() {
 
   const handleEnquiryStatus = async (enquiryId, status) => {
     try {
-      const res = await fetch(`${API_URL}/marketplace/enquiries/${enquiryId}/status`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ status }),
-      });
-      if (!res.ok) throw new Error('Failed to update enquiry status');
+      await apiClient.patch(`/marketplace/enquiries/${enquiryId}/status`, { status }, { token });
       loadData();
     } catch (err) {
       setError(err.message);
@@ -229,16 +265,11 @@ export function Marketplace() {
     const reason = window.prompt('Reason for reporting this listing:');
     if (!reason) return;
     try {
-      const res = await fetch(`${API_URL}/marketplace/listings/${listingId}/report`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ reason }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to report listing');
+      const json = await apiClient.post(
+        `/marketplace/listings/${listingId}/report`,
+        { reason },
+        { token }
+      );
       setNotice(json.message);
       loadData();
     } catch (err) {
@@ -251,11 +282,9 @@ export function Marketplace() {
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-stone-900">
           <Handshake className="h-6 w-6 text-agri-600" />
-          <span>Farmer-to-Buyer Marketplace</span>
+          <span>{txt.title}</span>
         </h1>
-        <p className="text-sm text-stone-500">
-          Direct produce listings, transparent pricing, and verified buyer enquiries.
-        </p>
+        <p className="text-sm text-stone-500">{txt.subtitle}</p>
       </div>
 
       {notice && (
@@ -263,20 +292,16 @@ export function Marketplace() {
           {notice}
         </div>
       )}
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      {error && <ErrorBanner message={error} onRetry={loadData} />}
 
       {/* Farmer: Create Listing Form */}
       {user?.role === 'farmer' && (
         <Card>
-          <CardHeader title="Create Produce Listing" />
+          <CardHeader title={txt.createTitle} />
           <CardBody>
             <form onSubmit={handleCreateListing} className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-stone-700">Crop</label>
+                <label className="block text-sm font-medium text-stone-700">{txt.crop}</label>
                 <select
                   value={cropId}
                   onChange={(e) => setCropId(e.target.value)}
@@ -291,7 +316,7 @@ export function Marketplace() {
                 </select>
               </div>
               <Input
-                label="Available Quantity"
+                label={txt.availQty}
                 type="number"
                 min="1"
                 value={quantity}
@@ -299,7 +324,7 @@ export function Marketplace() {
                 required
               />
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-stone-700">Unit</label>
+                <label className="block text-sm font-medium text-stone-700">{txt.unit}</label>
                 <select
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
@@ -311,7 +336,7 @@ export function Marketplace() {
                 </select>
               </div>
               <Input
-                label="Expected Price (₹ / unit)"
+                label={txt.expPrice}
                 type="number"
                 min="1"
                 step="0.01"
@@ -320,27 +345,27 @@ export function Marketplace() {
                 required
               />
               <Input
-                label="Village"
+                label={txt.village}
                 value={village}
                 onChange={(e) => setVillage(e.target.value)}
                 placeholder="Orathanadu"
                 required
               />
               <Input
-                label="District"
+                label={txt.district}
                 value={district}
                 onChange={(e) => setDistrict(e.target.value)}
                 placeholder="Thanjavur"
                 required
               />
               <Input
-                label="Specific Location / Landmark"
+                label={txt.landmark}
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="Near Main Road"
               />
               <Input
-                label="Harvest / Availability Date"
+                label={txt.harvestDate}
                 type="date"
                 value={harvestDate}
                 onChange={(e) => setHarvestDate(e.target.value)}
@@ -354,13 +379,13 @@ export function Marketplace() {
                   className="h-4 w-4 rounded border-stone-300 text-agri-600"
                 />
                 <label htmlFor="share-contact" className="text-sm text-stone-700">
-                  Share mobile number with buyers
+                  {txt.shareMobile}
                 </label>
               </div>
               <div className="sm:col-span-3">
                 <Button type="submit">
                   <Plus className="h-4 w-4" />
-                  <span>Publish Listing</span>
+                  <span>{txt.publishBtn}</span>
                 </Button>
               </div>
             </form>
@@ -373,24 +398,24 @@ export function Marketplace() {
         <Card>
           <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Input
-              placeholder="Search by crop (e.g. Tomato, Paddy)"
+              placeholder={txt.searchCrop}
               value={searchCrop}
               onChange={(e) => setSearchCrop(e.target.value)}
             />
             <Input
-              placeholder="Filter by district (e.g. Dharmapuri)"
+              placeholder={txt.filterDistrict}
               value={filterDistrict}
               onChange={(e) => setFilterDistrict(e.target.value)}
             />
             <Input
               type="number"
-              placeholder="Minimum quantity"
+              placeholder={txt.minQty}
               value={minQty}
               onChange={(e) => setMinQty(e.target.value)}
             />
             <Input
               type="number"
-              placeholder="Max price (₹/unit)"
+              placeholder={txt.maxPrice}
               value={maxPrice}
               onChange={(e) => setMaxPrice(e.target.value)}
             />
@@ -400,11 +425,9 @@ export function Marketplace() {
 
       {/* Listings Grid */}
       {loading ? (
-        <p className="py-8 text-center text-sm text-stone-500">Loading listings...</p>
+        <LoadingState message={txt.loading} />
       ) : listings.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-stone-500">
-          No produce listings found.
-        </Card>
+        <EmptyState title={txt.empty} icon={Handshake} />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {listings.map((item) => (
@@ -415,7 +438,7 @@ export function Marketplace() {
                     {lang === 'ta' ? item.name_ta : item.name_en}
                   </h3>
                   <p className="text-xs text-stone-500">
-                    Farmer: {item.farmer_name || 'Verified Farmer'}
+                    {txt.farmerLabel}: {item.farmer_name || 'Verified Farmer'}
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -427,36 +450,36 @@ export function Marketplace() {
               {editingId === item.id ? (
                 <div className="grid grid-cols-2 gap-2">
                   <Input
-                    label="Quantity"
+                    label={txt.qtyLabel}
                     type="number"
                     value={editQty}
                     onChange={(e) => setEditQty(e.target.value)}
                   />
                   <Input
-                    label="Expected Price"
+                    label={txt.priceLabel}
                     type="number"
                     value={editPrice}
                     onChange={(e) => setEditPrice(e.target.value)}
                   />
                   <div className="col-span-2 flex gap-2">
                     <Button size="sm" onClick={() => handleSaveEdit(item)}>
-                      Save
+                      {txt.save}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
-                      Cancel
+                      {txt.cancel}
                     </Button>
                   </div>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2 rounded-lg bg-stone-50 p-3 text-sm">
                   <div>
-                    <span className="text-xs text-stone-500">Quantity</span>
+                    <span className="text-xs text-stone-500">{txt.qtyLabel}</span>
                     <p className="font-semibold text-stone-900">
                       {item.quantity} {item.unit}
                     </p>
                   </div>
                   <div>
-                    <span className="text-xs text-stone-500">Expected Price</span>
+                    <span className="text-xs text-stone-500">{txt.priceLabel}</span>
                     <p className="font-bold text-agri-700">
                       ₹{Number(item.expected_price).toLocaleString()} / {item.unit}
                     </p>
@@ -477,7 +500,7 @@ export function Marketplace() {
                   <p className="flex items-center gap-1.5">
                     <Calendar className="h-3.5 w-3.5 text-agri-600" />
                     <span>
-                      Available: {new Date(item.harvest_date).toLocaleDateString()}
+                      {txt.availableLabel}: {new Date(item.harvest_date).toLocaleDateString()}
                     </span>
                   </p>
                 )}
@@ -485,12 +508,14 @@ export function Marketplace() {
                   {item.farmer_mobile ? (
                     <>
                       <Phone className="h-3.5 w-3.5 text-agri-600" />
-                      <span>Contact: {item.farmer_mobile}</span>
+                      <span>
+                        {txt.contactLabel}: {item.farmer_mobile}
+                      </span>
                     </>
                   ) : (
                     <>
                       <Lock className="h-3.5 w-3.5 text-stone-400" />
-                      <span>Contact hidden by farmer privacy setting</span>
+                      <span>{txt.contactHidden}</span>
                     </>
                   )}
                 </p>
@@ -509,7 +534,7 @@ export function Marketplace() {
                       }}
                     >
                       <Edit3 className="h-3.5 w-3.5" />
-                      <span>Edit</span>
+                      <span>{txt.edit}</span>
                     </Button>
                     <Button
                       size="sm"
@@ -518,18 +543,15 @@ export function Marketplace() {
                       onClick={() => handleDeleteListing(item.id)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      <span>Delete</span>
+                      <span>{txt.del}</span>
                     </Button>
                   </>
                 )}
 
                 {user?.role === 'buyer' && (
-                  <Button
-                    size="sm"
-                    onClick={() => setEnquiryListingId(item.id)}
-                  >
+                  <Button size="sm" onClick={() => setEnquiryListingId(item.id)}>
                     <Send className="h-3.5 w-3.5" />
-                    <span>Send Enquiry</span>
+                    <span>{txt.sendEnquiry}</span>
                   </Button>
                 )}
 
@@ -541,7 +563,7 @@ export function Marketplace() {
                     onClick={() => handleReport(item.id)}
                   >
                     <Flag className="h-3.5 w-3.5" />
-                    <span>Report</span>
+                    <span>{txt.report}</span>
                   </Button>
                 )}
               </div>
@@ -575,7 +597,7 @@ export function Marketplace() {
                   />
                   <div className="flex gap-2">
                     <Button type="submit" size="sm">
-                      Submit Enquiry
+                      Submit
                     </Button>
                     <Button
                       type="button"
@@ -583,7 +605,7 @@ export function Marketplace() {
                       variant="ghost"
                       onClick={() => setEnquiryListingId(null)}
                     >
-                      Cancel
+                      {txt.cancel}
                     </Button>
                   </div>
                 </form>
@@ -596,14 +618,10 @@ export function Marketplace() {
       {/* Enquiries Section (Farmer or Buyer) */}
       {(user?.role === 'farmer' || user?.role === 'buyer') && (
         <Card>
-          <CardHeader
-            title={
-              user.role === 'farmer' ? 'Received Buyer Enquiries' : 'My Sent Enquiries'
-            }
-          />
+          <CardHeader title={user.role === 'farmer' ? txt.receivedEnq : txt.sentEnq} />
           <CardBody className="space-y-3">
             {enquiries.length === 0 ? (
-              <p className="text-sm text-stone-500">No enquiries yet.</p>
+              <EmptyState title={txt.noEnq} compact />
             ) : (
               enquiries.map((enq) => (
                 <div
@@ -615,7 +633,7 @@ export function Marketplace() {
                       {lang === 'ta' ? enq.name_ta : enq.name_en} —{' '}
                       {user.role === 'farmer'
                         ? `${enq.business_name || 'Buyer'} (${enq.contact_person || ''})`
-                        : `Farmer: ${enq.farmer_name || ''}`}
+                        : `${txt.farmerLabel}: ${enq.farmer_name || ''}`}
                     </p>
                     <p className="text-stone-600">{enq.message}</p>
                     {(enq.offered_price || enq.requested_quantity) && (
@@ -644,14 +662,14 @@ export function Marketplace() {
                           variant="outline"
                           onClick={() => handleEnquiryStatus(enq.id, 'accepted')}
                         >
-                          Accept
+                          {txt.accept}
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() => handleEnquiryStatus(enq.id, 'declined')}
                         >
-                          Decline
+                          {txt.decline}
                         </Button>
                       </>
                     )}

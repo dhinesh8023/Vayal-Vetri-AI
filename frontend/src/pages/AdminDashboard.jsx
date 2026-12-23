@@ -16,24 +16,25 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { apiClient } from '../services/apiClient';
 import { StatCard } from '../components/ui/StatCard';
 import { Card, CardHeader, CardBody } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { API_URL } from '../config/api';
+import { LoadingState, ErrorBanner } from '../components/ui/StateViews';
 
 const TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'users', label: 'User Management' },
-  { id: 'marketData', label: 'Market Data' },
-  { id: 'crops', label: 'Crop Management' },
-  { id: 'marketplace', label: 'Marketplace' },
-  { id: 'ai', label: 'AI Monitoring' },
+  { id: 'overview', labelEn: 'Overview', labelTa: 'மேலோட்டம்' },
+  { id: 'users', labelEn: 'User Management', labelTa: 'பயனர் மேலாண்மை' },
+  { id: 'marketData', labelEn: 'Market Data', labelTa: 'சந்தை தரவு' },
+  { id: 'crops', labelEn: 'Crop Management', labelTa: 'பயிர் மேலாண்மை' },
+  { id: 'marketplace', labelEn: 'Marketplace', labelTa: 'சந்தை இடம்' },
+  { id: 'ai', labelEn: 'AI Monitoring', labelTa: 'AI கண்காணிப்பு' },
 ];
 
 export function AdminDashboard() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { token } = useAuth();
   const d = t.dashboards.admin;
 
@@ -65,11 +66,7 @@ export function AdminDashboard() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`${API_URL}/admin/overview`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to load admin overview');
+      const json = await apiClient.get('/admin/overview', { token });
       setOverview(json);
     } catch (err) {
       setError(err.message);
@@ -85,29 +82,31 @@ export function AdminDashboard() {
   const handleToggleSuspend = async (userId, suspend) => {
     setNotice('');
     setError('');
-    const res = await fetch(`${API_URL}/admin/users/${userId}/suspend`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ suspend }),
-    });
-    const json = await res.json();
-    if (res.ok) {
+    try {
+      const json = await apiClient.patch(
+        `/admin/users/${userId}/suspend`,
+        { suspend },
+        { token }
+      );
       setNotice(json.message);
       loadOverview();
-    } else setError(json.error);
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const handleToggleVerify = async (userId, verified) => {
     setNotice('');
-    const res = await fetch(`${API_URL}/admin/users/${userId}/verify`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ verified }),
-    });
-    const json = await res.json();
-    if (res.ok) {
+    try {
+      const json = await apiClient.patch(
+        `/admin/users/${userId}/verify`,
+        { verified },
+        { token }
+      );
       setNotice(json.message);
       loadOverview();
+    } catch (err) {
+      setError(err.message);
     }
   };
 
@@ -135,13 +134,11 @@ export function AdminDashboard() {
         });
       }
 
-      const res = await fetch(`${API_URL}/admin/market-prices/import`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ records, sourceName: importSource, isDemo: importIsDemo }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Import failed');
+      const json = await apiClient.post(
+        '/admin/market-prices/import',
+        { records, sourceName: importSource, isDemo: importIsDemo },
+        { token }
+      );
       setImportReport(json);
       setNotice(json.message);
       loadOverview();
@@ -154,47 +151,47 @@ export function AdminDashboard() {
     e.preventDefault();
     setNotice('');
     setError('');
-    const url = editingCropId
-      ? `${API_URL}/admin/crops/${editingCropId}`
-      : `${API_URL}/admin/crops`;
-    const method = editingCropId ? 'PUT' : 'POST';
-
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
+    try {
+      const payload = {
         nameEn: cropNameEn,
         nameTa: cropNameTa,
         category: cropCategory,
         defaultUnit: cropUnit,
-      }),
-    });
-    const json = await res.json();
-    if (res.ok) {
+      };
+      const json = editingCropId
+        ? await apiClient.put(`/admin/crops/${editingCropId}`, payload, { token })
+        : await apiClient.post('/admin/crops', payload, { token });
       setNotice(json.message);
       setCropNameEn('');
       setCropNameTa('');
       setEditingCropId(null);
       loadOverview();
-    } else setError(json.error);
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const handleModerateListing = async (id, moderationStatus) => {
     setNotice('');
-    const res = await fetch(`${API_URL}/admin/listings/${id}/moderate`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ moderationStatus }),
-    });
-    const json = await res.json();
-    if (res.ok) {
+    try {
+      const json = await apiClient.patch(
+        `/admin/listings/${id}/moderate`,
+        { moderationStatus },
+        { token }
+      );
       setNotice(json.message);
       loadOverview();
+    } catch (err) {
+      setError(err.message);
     }
   };
 
   if (loading) {
-    return <p className="py-10 text-center text-sm text-stone-500">Loading admin dashboard...</p>;
+    return (
+      <LoadingState
+        message={lang === 'ta' ? 'நிர்வாக பலகை ஏற்றப்படுகிறது...' : 'Loading admin dashboard...'}
+      />
+    );
   }
 
   const stats = overview?.stats || {};
@@ -222,7 +219,7 @@ export function AdminDashboard() {
                 : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-50'
             }`}
           >
-            {tab.label}
+            {lang === 'ta' ? tab.labelTa : tab.labelEn}
           </button>
         ))}
       </div>
@@ -232,11 +229,7 @@ export function AdminDashboard() {
           {notice}
         </div>
       )}
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      {error && <ErrorBanner message={error} onRetry={loadOverview} />}
 
       {/* 1. Overview */}
       {activeTab === 'overview' && (
@@ -377,20 +370,16 @@ export function AdminDashboard() {
                     onClick={async () => {
                       setNotice('');
                       setError('');
-                      const res = await fetch(`${API_URL}/admin/market-prices/sync-agmarknet`, {
-                        method: 'POST',
-                        headers: {
-                          'Content-Type': 'application/json',
-                          Authorization: `Bearer ${token}`,
-                        },
-                        body: JSON.stringify({ state: 'Tamil Nadu' }),
-                      });
-                      const json = await res.json();
-                      if (res.ok) {
+                      try {
+                        const json = await apiClient.post(
+                          '/admin/market-prices/sync-agmarknet',
+                          { state: 'Tamil Nadu' },
+                          { token }
+                        );
                         setNotice(`AGMARKNET synced: ${json.insertedCount} inserted.`);
                         loadOverview();
-                      } else {
-                        setError(json.error || 'AGMARKNET sync unavailable.');
+                      } catch (err) {
+                        setError(err.message || 'AGMARKNET sync unavailable.');
                       }
                     }}
                   >

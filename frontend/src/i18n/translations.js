@@ -7,23 +7,43 @@ export const translations = {
       farmerDashboard: 'Farmer Dashboard',
       buyerDashboard: 'Buyer Dashboard',
       adminDashboard: 'Admin Dashboard',
+      profile: 'Farmer Profile',
+      smartFarming: 'Smart Farming',
+      weather: 'Weather Info',
+      smartMandi: 'Smart Mandi',
+      forecast: 'Price Forecast',
+      netReturn: 'NetReturn AI',
+      analytics: 'Crop Analytics',
+      assistant: 'AI Assistant',
+      marketplace: 'Marketplace',
       login: 'Login',
       register: 'Register',
+      logout: 'Logout',
       language: 'தமிழ்',
+      groups: {
+        workspace: 'Workspace',
+        farming: 'Farming & Weather',
+        intelligence: 'Market Intelligence',
+        trade: 'Trade & Assistant',
+        account: 'Account',
+      },
     },
     home: {
       nav: {
         home: 'Home',
         features: 'Features',
+        ecosystem: 'Modules',
         howItWorks: 'How It Works',
         about: 'About',
         getStarted: 'Get Started',
       },
+      heroBadge: 'AI-Powered Agricultural Ecosystem',
       heroTitle: 'Grow Smart. Sell Smart. Earn Better.',
       heroSubtitle:
-        'Identify the most profitable selling opportunities using real-time agricultural market intelligence, AI price forecasting, and net-return calculations.',
+        'Identify the most profitable selling opportunities using real-time agricultural market intelligence, AI price forecasting, weather advisories, and net-return calculations.',
       exploreMarkets: 'Explore Markets',
       getStarted: 'Get Started',
+      liveSnapshotLabel: 'Live Connected Mandis',
       problemsTitle: 'Why Farmers Lose Hard-Earned Profit',
       problemsSubtitle: 'Traditional selling relies on guesswork instead of data.',
       problems: [
@@ -45,29 +65,35 @@ export const translations = {
         },
       ],
       solutionsTitle: 'The VayalVetri AI Solution',
-      solutionsSubtitle: 'Five integrated tools built for confident selling decisions.',
+      solutionsSubtitle: 'Integrated intelligence built for confident farming and selling decisions.',
       solutions: [
         {
           title: 'Smart Mandi Intelligence',
-          desc: 'Compare live prices across regional mandis in seconds.',
+          desc: 'Compare prices across regional mandis in seconds with source dates.',
         },
         {
           title: 'AI Price Forecasting',
-          desc: '7-day and 30-day price trend predictions to time your harvest sale.',
+          desc: '7-day and 30-day statistical price trend estimates to time your harvest sale.',
         },
         {
           title: 'NetReturn AI',
-          desc: 'Calculates true take-home profit after transport, labor, and mandi fees.',
+          desc: 'Calculates true take-home profit after transport, labor, packaging, and mandi fees.',
         },
         {
           title: 'Tamil + English Assistant',
-          desc: 'Seamless bilingual interface designed for clarity and ease of use.',
+          desc: 'Bilingual text and browser voice assistant connected directly to market rates.',
         },
         {
           title: 'Farmer-to-Buyer Marketplace',
           desc: 'Connect directly with verified wholesalers, FPOs, and exporters.',
         },
+        {
+          title: 'Smart Farming & Weather',
+          desc: 'District-level live weather forecasts, crop calendars, and soil checklists.',
+        },
       ],
+      modulesTitle: 'Explore Platform Modules',
+      modulesSubtitle: 'Jump directly into live tools for farmers, buyers, and agri-analysts.',
       howItWorksTitle: 'How It Works',
       howItWorksSubtitle: 'From harvest to highest net profit in five simple steps.',
       steps: [
@@ -81,7 +107,7 @@ export const translations = {
       netReturnTitle: 'Earn More by Looking Beyond the Highest Price',
       netReturnDesc:
         'A market offering ₹100 more per quintal can still cost you money if transport and handling fees are higher. NetReturn AI recommends the market that maximizes your actual earnings after every expense.',
-      netReturnCta: 'Try NetReturn on Farmer Dashboard',
+      netReturnCta: 'Try NetReturn AI Calculator',
       aboutTitle: 'About VayalVetri AI',
       aboutDesc:
         'VayalVetri AI empowers farmers and agricultural buyers with transparent market intelligence, AI-driven forecasting, and direct trade connections.',
@@ -162,23 +188,43 @@ export const translations = {
       farmerDashboard: 'விவசாயி பலகை',
       buyerDashboard: 'வாங்குபவர் பலகை',
       adminDashboard: 'நிர்வாக பலகை',
+      profile: 'விவசாயி சுயவிவரம்',
+      smartFarming: 'ஸ்மார்ட் விவசாயம்',
+      weather: 'வானிலை தகவல்',
+      smartMandi: 'ஸ்மார்ட் மண்டி',
+      forecast: 'விலை கணிப்பு',
+      netReturn: 'NetReturn AI',
+      analytics: 'பயிர் பகுப்பாய்வு',
+      assistant: 'AI உதவியாளர்',
+      marketplace: 'சந்தை இடம்',
       login: 'உள்நுழைக',
       register: 'பதிவு செய்க',
+      logout: 'வெளியேறு',
       language: 'English',
+      groups: {
+        workspace: 'பணியிடம்',
+        farming: 'விவசாயம் & வானிலை',
+        intelligence: 'சந்தை நுண்ணறிவு',
+        trade: 'வர்த்தகம் & உதவியாளர்',
+        account: 'கணக்கு',
+      },
     },
     home: {
       nav: {
         home: 'முகப்பு',
         features: 'சிறப்பம்சங்கள்',
+        ecosystem: 'சேவைகள்',
         howItWorks: 'செயல்முறை',
         about: 'எங்களைப் பற்றி',
         getStarted: 'தொடங்குங்கள்',
       },
+      heroBadge: 'AI அடிப்படையிலான வேளாண் தளம்',
       heroTitle: 'புத்திசாலித்தனமாக வளருங்கள். சிறப்பாக விற்கவும். அதிகம் சம்பாதிக்கவும்.',
       heroSubtitle:
-        'நிகழ்நேர விவசாய சந்தை நுண்ணறிவு, AI விலை கணிப்பு மற்றும் நிகர லாபக் கணக்கீடுகள் மூலம் சிறந்த விற்பனை வாய்ப்புகளைக் கண்டறியுங்கள்.',
+        'நிகழ்நேர விவசாய சந்தை நுண்ணறிவு, AI விலை கணிப்பு, வானிலை ஆலோசனை மற்றும் நிகர லாபக் கணக்கீடுகள் மூலம் சிறந்த விற்பனை வாய்ப்புகளைக் கண்டறியுங்கள்.',
       exploreMarkets: 'சந்தைகளை ஆராயுங்கள்',
       getStarted: 'தொடங்குங்கள்',
+      liveSnapshotLabel: 'இணைக்கப்பட்ட மண்டிகள்',
       problemsTitle: 'விவசாயிகள் ஏன் லாபத்தை இழக்கிறார்கள்?',
       problemsSubtitle: 'பாரம்பரிய விற்பனை தரவுகளுக்கு பதிலாக யூகங்களை நம்பியுள்ளது.',
       problems: [
@@ -200,15 +246,15 @@ export const translations = {
         },
       ],
       solutionsTitle: 'வயல்வெற்றி AI தீர்வு',
-      solutionsSubtitle: 'நம்பிக்கையான விற்பனை முடிவுகளுக்கான ஐந்து ஒருங்கிணைந்த கருவிகள்.',
+      solutionsSubtitle: 'நம்பிக்கையான விவசாய மற்றும் விற்பனை முடிவுகளுக்கான ஒருங்கிணைந்த கருவிகள்.',
       solutions: [
         {
           title: 'ஸ்மார்ட் மண்டி நுண்ணறிவு',
-          desc: 'பிராந்திய மண்டிகளின் நேரடி விலைகளை நொடிகளில் ஒப்பிடுங்கள்.',
+          desc: 'பிராந்திய மண்டிகளின் விலைகளை ஆதார தேதியுடன் நொடிகளில் ஒப்பிடுங்கள்.',
         },
         {
           title: 'AI விலை கணிப்பு',
-          desc: 'அறுவடை விற்பனையைத் திட்டமிட 7-நாள் மற்றும் 30-நாள் விலை கணிப்புகள்.',
+          desc: 'அறுவடை விற்பனையைத் திட்டமிட 7-நாள் மற்றும் 30-நாள் புள்ளியியல் விலை மதிப்பீடுகள்.',
         },
         {
           title: 'NetReturn AI',
@@ -216,13 +262,19 @@ export const translations = {
         },
         {
           title: 'தமிழ் + ஆங்கில உதவியாளர்',
-          desc: 'தெளிவு மற்றும் எளிமையான பயன்பாட்டிற்கான இருமொழி இடைமுகம்.',
+          desc: 'மண்டி விலைகள் மற்றும் லாபக் கணக்கீடுகளுடன் இணைக்கப்பட்ட இருமொழி குரல் மற்றும் உரை உதவியாளர்.',
         },
         {
           title: 'விவசாயி-வாங்குபவர் சந்தை',
           desc: 'சரிபார்க்கப்பட்ட மொத்த வியாபாரிகள் மற்றும் ஏற்றுமதியாளர்களுடன் நேரடியாக இணையுங்கள்.',
         },
+        {
+          title: 'ஸ்மார்ட் விவசாயம் & வானிலை',
+          desc: 'மாவட்ட நேரடி வானிலை முன்னறிவிப்பு, பயிர் நாட்காட்டி மற்றும் மண் பராமரிப்பு வழிகாட்டி.',
+        },
       ],
+      modulesTitle: 'தள சேவைகளை ஆராயுங்கள்',
+      modulesSubtitle: 'விவசாயிகள் மற்றும் வாங்குபவர்களுக்கான நேரடி கருவிகளை உடனே பயன்படுத்துங்கள்.',
       howItWorksTitle: 'இது எப்படி செயல்படுகிறது',
       howItWorksSubtitle: 'அறுவடையிலிருந்து அதிகபட்ச நிகர லாபத்திற்கு ஐந்து எளிய படிகள்.',
       steps: [
@@ -236,7 +288,7 @@ export const translations = {
       netReturnTitle: 'அதிக விலையை மட்டும் பார்க்காமல் அதிகம் சம்பாதிக்கவும்',
       netReturnDesc:
         'குவிண்டாலுக்கு ₹100 அதிகம் தரும் சந்தையில் போக்குவரத்து செலவு அதிகமாக இருக்கலாம். NetReturn AI அனைத்து செலவுகளுக்கும் பிறகு உங்கள் உண்மையான வருமானத்தை அதிகரிக்கும் சந்தையைப் பரிந்துரைக்கிறது.',
-      netReturnCta: 'விவசாயி பலகையில் NetReturn-ஐ முயற்சிக்கவும்',
+      netReturnCta: 'NetReturn AI கணக்கிடுங்கள்',
       aboutTitle: 'வயல்வெற்றி AI பற்றி',
       aboutDesc:
         'வயல்வெற்றி AI விவசாயிகள் மற்றும் வாங்குபவர்களுக்கு வெளிப்படையான சந்தை நுண்ணறிவு, AI கணிப்புகள் மற்றும் நேரடி வர்த்தக இணைப்புகளை வழங்குகிறது.',

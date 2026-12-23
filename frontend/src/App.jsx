@@ -4,6 +4,7 @@ import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppLayout } from './components/layout/AppLayout';
+import { LoadingState } from './components/ui/StateViews';
 import { Home } from './pages/Home';
 
 const Login = lazy(() => import('./pages/Login').then((m) => ({ default: m.Login })));
@@ -26,37 +27,46 @@ const PriceForecast = lazy(() =>
 const NetReturnAI = lazy(() =>
   import('./pages/NetReturnAI').then((m) => ({ default: m.NetReturnAI }))
 );
-const Assistant = lazy(() =>
-  import('./pages/Assistant').then((m) => ({ default: m.Assistant }))
-);
+const Assistant = lazy(() => import('./pages/Assistant').then((m) => ({ default: m.Assistant })));
 const Marketplace = lazy(() =>
   import('./pages/Marketplace').then((m) => ({ default: m.Marketplace }))
 );
-
-function PageLoader() {
-  return (
-    <div className="flex min-h-[40vh] items-center justify-center text-sm text-stone-500">
-      Loading page...
-    </div>
-  );
-}
+const SmartFarming = lazy(() =>
+  import('./pages/SmartFarming').then((m) => ({ default: m.SmartFarming }))
+);
+const Weather = lazy(() => import('./pages/Weather').then((m) => ({ default: m.Weather })));
+const CropAnalytics = lazy(() =>
+  import('./pages/CropAnalytics').then((m) => ({ default: m.CropAnalytics }))
+);
+const Profile = lazy(() => import('./pages/Profile').then((m) => ({ default: m.Profile })));
 
 export default function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
         <BrowserRouter>
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<LoadingState message="Loading VayalVetri AI..." />}>
             <Routes>
               <Route path="/" element={<Home />} />
               <Route element={<AppLayout />}>
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
+                <Route path="/smart-farming" element={<SmartFarming />} />
+                <Route path="/weather" element={<Weather />} />
                 <Route path="/mandi" element={<SmartMandi />} />
                 <Route path="/forecast" element={<PriceForecast />} />
                 <Route path="/net-return" element={<NetReturnAI />} />
+                <Route path="/analytics" element={<CropAnalytics />} />
                 <Route path="/assistant" element={<Assistant />} />
                 <Route path="/marketplace" element={<Marketplace />} />
+                <Route
+                  path="/profile"
+                  element={
+                    <ProtectedRoute allowedRoles={['farmer', 'buyer', 'admin']}>
+                      <Profile />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route
                   path="/farmer"
                   element={

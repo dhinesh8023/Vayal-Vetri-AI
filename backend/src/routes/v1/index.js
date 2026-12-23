@@ -16,9 +16,11 @@ import { marketplaceV1Controller } from '../../controllers/marketplaceV1Controll
 import { notificationController } from '../../controllers/notificationController.js';
 import { uploadController } from '../../controllers/uploadController.js';
 import { intelligenceV1Controller } from '../../controllers/intelligenceV1Controller.js';
+import { ensurePhase2Middleware } from '../../db/ensureMigrations.js';
 import { sendSuccess } from '../../utils/apiResponse.js';
 
 const router = Router();
+router.use(ensurePhase2Middleware);
 
 // 1. Health & Versioned Docs
 router.get('/health', asyncHandler(intelligenceV1Controller.health));

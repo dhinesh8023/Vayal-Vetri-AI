@@ -10,8 +10,9 @@ import netReturnRouter from './routes/netReturn.js';
 import assistantRouter from './routes/assistant.js';
 import marketplaceRouter from './routes/marketplace.js';
 import adminRouter from './routes/admin.js';
+import v1Router from './routes/v1/index.js';
 import { securityHeaders, apiLimiter, authLimiter } from './middleware/rateLimit.js';
-import { recordSystemEvent } from './services/auditLogger.js';
+import { notFoundHandler, globalErrorHandler } from './middleware/errorHandler.js';
 
 dotenv.config();
 
@@ -19,24 +20,50 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
 
-const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173')
+const defaultDevOrigins = [
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://localhost:8081',
+  'http://localhost:19006',
+];
+
+const configuredOrigins = (process.env.CORS_ORIGINS || '')
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);
 
+const allowedOrigins = new Set([
+  'https://vayal-vetri-ai.vercel.app',
+  ...defaultDevOrigins,
+  ...configuredOrigins,
+]);
+
+// Restrict Vercel preview origins strictly to this project's Vercel preview URL pattern
+const projectVercelPreviewRegex =
+  /^https:\/\/vayal-vetri-[a-z0-9-]+-dhinesh8023s-projects\.vercel\.app$/;
+
 app.use(
   cors({
     origin(origin, callback) {
+      // Allow native mobile clients (React Native/Expo) and server-to-server requests with no browser Origin
       if (
         !origin ||
-        allowedOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app')
+        allowedOrigins.has(origin) ||
+        projectVercelPreviewRegex.test(origin) ||
+        origin.startsWith('exp://')
       ) {
         return callback(null, true);
       }
       return callback(new Error(`Origin ${origin} not allowed by CORS`));
     },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Client-Platform',
+      'X-App-Version',
+    ],
   })
 );
 
@@ -49,11 +76,17 @@ app.use((req, res, next) => {
   const start = Date.now();
   res.on('finish', () => {
     const duration = Date.now() - start;
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl} ${res.statusCode} ${duration}ms`);
+    console.log(
+      `[${new Date().toISOString()}] ${req.method} ${req.originalUrl} ${res.statusCode} ${duration}ms`
+    );
   });
   next();
 });
 
+// Versioned REST API (/api/v1) for Web and Mobile clients
+app.use('/api/v1', v1Router);
+
+// Preserved Phase 1 API routes (/api/*) for full backward compatibility
 app.use('/api', healthRouter);
 app.use('/api/auth', authLimiter, authRouter);
 app.use('/api/farmer', farmerRouter);
@@ -68,36 +101,26 @@ app.get('/', (_req, res) => {
   res.json({
     name: 'VayalVetri AI API',
     tagline: 'Grow Smart. Sell Smart. Earn Better.',
-    version: '1.0.0',
+    version: '2.0.0',
+    apiVersions: ['v1'],
+    docs: '/api/v1/docs',
     environment: isProd ? 'production' : 'development',
   });
 });
 
-// 404 handler
-app.use((_req, res) => {
-  res.status(404).json({ error: 'API endpoint not found.' });
-});
+app.use(notFoundHandler);
+app.use(globalErrorHandler);
 
-// Global error handler
-app.use((err, req, res, _next) => {
-  console.error('[Error]', err.message);
-  const status = err.message?.includes('CORS') ? 403 : 500;
-  if (status === 500) {
-    recordSystemEvent({
-      level: 'error',
-      category: 'http_500',
-      message: err.message,
-      details: { path: req.originalUrl, method: req.method },
-    });
-  }
-  res.status(status).json({
-    error: isProd && status === 500 ? 'Internal server error.' : err.message,
-  });
-});
-
-if (!process.env.VERCEL) {
+if (
+  !process.env.VERCEL &&
+  !process.env.VITEST &&
+  !process.env.NODE_TEST_CONTEXT &&
+  process.env.NODE_ENV !== 'test'
+) {
   app.listen(PORT, () => {
-    console.log(`VayalVetri AI backend running on port ${PORT} (${isProd ? 'production' : 'development'})`);
+    console.log(
+      `VayalVetri AI backend running on port ${PORT} (${isProd ? 'production' : 'development'})`
+    );
   });
 }
 

@@ -20,22 +20,33 @@ async function runMigrations() {
       );
     `);
 
-    const migrations = ['001_phase1_schema.sql'];
-    const migrationName = migrations[0];
-    const check = await client.query(
-      `SELECT 1 FROM schema_migrations WHERE name = $1`,
-      [migrationName]
-    );
+    const orderedMigrations = [
+      {
+        name: '001_phase1_schema.sql',
+        filePath: path.join(__dirname, 'schema.sql'),
+      },
+      {
+        name: '002_phase2_modernization.sql',
+        filePath: path.join(__dirname, 'migrations', '002_phase2_modernization.sql'),
+      },
+    ];
 
-    if (check.rows.length === 0) {
-      const schemaSql = await fs.readFile(path.join(__dirname, 'schema.sql'), 'utf8');
-      await client.query('BEGIN');
-      await client.query(schemaSql);
-      await client.query(`INSERT INTO schema_migrations (name) VALUES ($1)`, [migrationName]);
-      await client.query('COMMIT');
-      console.log(`Applied migration: ${migrationName}`);
-    } else {
-      console.log(`Migration already applied: ${migrationName}`);
+    for (const mig of orderedMigrations) {
+      const check = await client.query(
+        `SELECT 1 FROM schema_migrations WHERE name = $1`,
+        [mig.name]
+      );
+
+      if (check.rows.length === 0) {
+        const sql = await fs.readFile(mig.filePath, 'utf8');
+        await client.query('BEGIN');
+        await client.query(sql);
+        await client.query(`INSERT INTO schema_migrations (name) VALUES ($1)`, [mig.name]);
+        await client.query('COMMIT');
+        console.log(`Applied migration: ${mig.name}`);
+      } else {
+        console.log(`Migration already applied: ${mig.name}`);
+      }
     }
 
     if (includeSeed) {

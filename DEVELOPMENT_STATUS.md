@@ -12,9 +12,9 @@
 | Phase | Description | Status | Verification & Notes |
 | --- | --- | --- | --- |
 | **Phase 0** | Existing Project Audit | **Completed** | Complete codebase, 17-table schema, API/security/package/mobile audit documented in [PHASE_0_AUDIT.md](./PHASE_0_AUDIT.md); Node tests, Python AI tests, Vite build, and live Vercel + DB checks verified (`dbcbaa6`). |
-| **Phase 1** | Website Enhancement (Full EN/TA UI, `apiClient`, Smart Farming, Weather, Crop Analytics, Farmer Profile, mobile cards & bottom nav) | **Completed** | Added `apiClient`, `weatherService` (Open-Meteo), `StateViews`, `SmartFarming`, `Weather`, `CropAnalytics`, `Profile`; upgraded `Home`, `FarmerDashboard`, `SmartMandi`, `NetReturnAI`, `Marketplace`, `Assistant`, `BuyerDashboard`, `AdminDashboard`. |
-| **Phase 2** | Backend Modernization (Standardized responses, refresh tokens, CORS hardening, storage, weather, alerts) | Next (Awaiting Approval) | — |
-| **Phase 3** | Mobile Application Foundation (Expo RN + TS + Expo Router + offline sync) | Pending | — |
+| **Phase 1** | Website Enhancement (Full EN/TA UI, `apiClient`, Smart Farming, Weather, Crop Analytics, Farmer Profile, mobile cards & bottom nav) | **Completed** | Added `apiClient`, `weatherService` (Open-Meteo), `StateViews`, `SmartFarming`, `Weather`, `CropAnalytics`, `Profile`; desktop & `390x844` mobile browser checks passed on Vercel (`eac1252`). |
+| **Phase 2** | Backend Modernization (`/api/v1`, MVC separation, refresh tokens, profiles, farms, crops, notifications, secure uploads, CORS, shared SDK) | **Completed** | Added migration `002_phase2_modernization.sql`, `models/`, `services/`, `controllers/`, `routes/v1/`, `shared/api/createVayalVetriClient.js`, updated `API_DOCS.md`, and verified v1 + legacy Node tests. |
+| **Phase 3** | Mobile Application Foundation (Expo RN + TS + Expo Router + offline sync) | Next (Awaiting Approval) | — |
 | **Phase 4** | Smart Farming AI (Farms, soil, crop/fertilizer/irrigation, disease scan, yield) | Pending | — |
 | **Phase 5** | Market Intelligence (Forecasting, demand, NetReturn upgrades, automated alerts) | Pending | — |
 | **Phase 6** | Farmer-to-Buyer Marketplace (Images, negotiation, orders, payments, reviews) | Pending | — |

@@ -39,6 +39,9 @@ const CropAnalytics = lazy(() =>
   import('./pages/CropAnalytics').then((m) => ({ default: m.CropAnalytics }))
 );
 const Profile = lazy(() => import('./pages/Profile').then((m) => ({ default: m.Profile })));
+const FarmerServices = lazy(() =>
+  import('./pages/FarmerServices').then((m) => ({ default: m.FarmerServices }))
+);
 
 export default function App() {
   return (
@@ -52,6 +55,7 @@ export default function App() {
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
                 <Route path="/smart-farming" element={<SmartFarming />} />
+                <Route path="/farmer-services" element={<FarmerServices />} />
                 <Route path="/weather" element={<Weather />} />
                 <Route path="/mandi" element={<SmartMandi />} />
                 <Route path="/forecast" element={<PriceForecast />} />

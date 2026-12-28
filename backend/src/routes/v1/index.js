@@ -19,6 +19,7 @@ import { intelligenceV1Controller } from '../../controllers/intelligenceV1Contro
 import smartFarmingRouter from './smartFarming.js';
 import marketIntelligenceRouter from './marketIntelligence.js';
 import ordersRouter from './orders.js';
+import farmerServicesRouter from './farmerServices.js';
 import assistantRouter from '../assistant.js';
 import { ensurePhase2Middleware } from '../../db/ensureMigrations.js';
 import { sendSuccess } from '../../utils/apiResponse.js';
@@ -28,6 +29,7 @@ router.use(ensurePhase2Middleware);
 router.use('/smart-farming', smartFarmingRouter);
 router.use('/market-intelligence', marketIntelligenceRouter);
 router.use('/orders', ordersRouter);
+router.use('/farmer-services', farmerServicesRouter);
 router.use('/assistant', assistantRouter);
 
 // 1. Health & Versioned Docs

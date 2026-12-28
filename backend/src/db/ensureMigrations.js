@@ -23,6 +23,10 @@ export const ORDERED_MIGRATIONS = [
     name: '004_phase6_marketplace.sql',
     filePath: path.join(__dirname, 'migrations', '004_phase6_marketplace.sql'),
   },
+  {
+    name: '005_phase8_farmer_services.sql',
+    filePath: path.join(__dirname, 'migrations', '005_phase8_farmer_services.sql'),
+  },
 ];
 
 /**
@@ -88,6 +92,7 @@ export function ensurePhase2Middleware(_req, _res, next) {
         '002_phase2_modernization.sql',
         '003_phase4_smart_farming.sql',
         '004_phase6_marketplace.sql',
+        '005_phase8_farmer_services.sql',
       ],
     }).catch((err) => {
       pendingPromise = null;

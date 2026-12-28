@@ -45,6 +45,7 @@ export function Sidebar({ isOpen, onClose }) {
       title: t.nav.groups.farming,
       items: [
         { to: '/smart-farming', label: t.nav.smartFarming, icon: Sprout },
+        { to: '/farmer-services', label: 'Farmer Services', icon: Tractor },
         { to: '/weather', label: t.nav.weather, icon: CloudSun },
       ],
     },

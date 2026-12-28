@@ -174,6 +174,22 @@ export const mobileApi = {
         body: payload,
       }),
   },
+  orders: {
+    list: () => apiRequest('/api/v1/orders'),
+    create: (payload: Record<string, unknown>) =>
+      apiRequest('/api/v1/orders', { method: 'POST', body: payload }),
+    updateStatus: (orderId: number, status: string, note?: string) =>
+      apiRequest(`/api/v1/orders/${orderId}/status`, {
+        method: 'PATCH',
+        body: { status, note },
+      }),
+    earnings: () => apiRequest('/api/v1/orders/earnings/me'),
+    review: (orderId: number, rating: number, comment: string) =>
+      apiRequest(`/api/v1/orders/${orderId}/review`, {
+        method: 'POST',
+        body: { rating, comment },
+      }),
+  },
   notifications: {
     list: () => apiRequest('/api/v1/notifications'),
     markAllRead: () => apiRequest('/api/v1/notifications/read-all', { method: 'PATCH' }),

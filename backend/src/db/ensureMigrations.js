@@ -19,6 +19,10 @@ export const ORDERED_MIGRATIONS = [
     name: '003_phase4_smart_farming.sql',
     filePath: path.join(__dirname, 'migrations', '003_phase4_smart_farming.sql'),
   },
+  {
+    name: '004_phase6_marketplace.sql',
+    filePath: path.join(__dirname, 'migrations', '004_phase6_marketplace.sql'),
+  },
 ];
 
 /**
@@ -80,7 +84,11 @@ export function ensurePhase2Middleware(_req, _res, next) {
 
   if (!pendingPromise) {
     pendingPromise = applyPendingMigrations({
-      onlyNames: ['002_phase2_modernization.sql', '003_phase4_smart_farming.sql'],
+      onlyNames: [
+        '002_phase2_modernization.sql',
+        '003_phase4_smart_farming.sql',
+        '004_phase6_marketplace.sql',
+      ],
     }).catch((err) => {
       pendingPromise = null;
       throw err;

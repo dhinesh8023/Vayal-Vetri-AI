@@ -3,7 +3,34 @@
 @tailwind utilities;
 
 @layer base {
+  html,
   body {
-    @apply bg-stone-50 text-stone-900 font-sans;
+    overflow-x: clip;
+    max-width: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-stone-50 text-stone-900 font-sans antialiased;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Ensure touch-friendly controls without overflowing narrow 320px viewports */
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -25,6 +25,7 @@ import { apiClient } from '../services/apiClient';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
+import { FloatingAssistant } from '../components/FloatingAssistant';
 
 const problemIcons = [AlertTriangle, Truck, Compass, Languages];
 const solutionIcons = [BarChart3, TrendingUp, Calculator, Languages, Handshake, CloudSun];
@@ -513,6 +514,7 @@ export function Home() {
           <p className="text-xs text-stone-500">{t.footer.rights}</p>
         </div>
       </footer>
+      <FloatingAssistant />
     </div>
   );
 }

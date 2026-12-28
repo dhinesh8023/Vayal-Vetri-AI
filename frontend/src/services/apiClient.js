@@ -37,11 +37,20 @@ export async function apiRequest(path, options = {}) {
 
   const url = path.startsWith('http') ? path : `${API_URL}${path.startsWith('/') ? path : `/${path}`}`;
 
-  const response = await fetch(url, {
-    method,
-    headers: finalHeaders,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers: finalHeaders,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (err) {
+    throw new ApiError(
+      'Unable to reach the server. Please check your internet connection and try again.',
+      0,
+      { cause: err?.message || 'network_error', url }
+    );
+  }
 
   let data = null;
   try {

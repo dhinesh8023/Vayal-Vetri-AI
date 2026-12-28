@@ -4,6 +4,7 @@ import { BarChart3, Calculator, CloudSun, Bot, Handshake } from 'lucide-react';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { Footer } from './Footer';
+import { FloatingAssistant } from '../FloatingAssistant';
 import { useLanguage } from '../../context/LanguageContext';
 
 export function AppLayout() {
@@ -51,6 +52,7 @@ export function AppLayout() {
           </NavLink>
         ))}
       </nav>
+      <FloatingAssistant />
     </div>
   );
 }

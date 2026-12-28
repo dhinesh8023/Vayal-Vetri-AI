@@ -22,6 +22,9 @@ const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERC
 
 const defaultDevOrigins = [
   'http://localhost:5173',
+  'http://localhost:5174',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:5174',
   'http://localhost:3000',
   'http://localhost:8081',
   'http://localhost:19006',
@@ -38,9 +41,9 @@ const allowedOrigins = new Set([
   ...configuredOrigins,
 ]);
 
-// Restrict Vercel preview origins strictly to this project's Vercel preview URL pattern
+// Restrict Vercel preview origins strictly to this project's Vercel preview URL patterns
 const projectVercelPreviewRegex =
-  /^https:\/\/vayal-vetri-[a-z0-9-]+-dhinesh8023s-projects\.vercel\.app$/;
+  /^https:\/\/vayal-vetri(-ai)?-[a-z0-9-]+(-dhinesh8023s-projects)?\.vercel\.app$/;
 
 app.use(
   cors({
